@@ -263,6 +263,21 @@ export async function cargarReclamos() {
     return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
   } catch (e) { return []; }
 }
+// Opiniones de los socios sobre los comercios amigos (ámbito grupo_opinion_comercio, una por socio, comercio y día).
+// Las ve el comercio en su portal (sin el WhatsApp) y administración, que puede ocultar una.
+export async function cargarOpinionesComercios() {
+  try {
+    var r = await fetch(SURL + "/rest/v1/pautas?ambito=eq.grupo_opinion_comercio&order=created_at.desc&limit=1000", { headers: { ...SH, "Cache-Control": "no-cache" } });
+    var d = await r.json();
+    return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+// Promedio y cantidad de las opiniones visibles (no ocultas) de un comercio.
+export function resumenOpiniones(lista, comercioId) {
+  var l = (lista || []).filter(function (x) { return x.comercio_id === comercioId && !x.oculta; });
+  var suma = l.reduce(function (a, x) { return a + (Number(x.estrellas) || 0); }, 0);
+  return { n: l.length, prom: l.length ? suma / l.length : 0, lista: l };
+}
 // Cuántos reclamos tiene un comercio en los últimos 30 días (para marcar los que conviene revisar).
 export function reclamosDe(lista, comercioId) { var desde = Date.now() - 30 * 864e5; return (lista || []).filter(function (x) { return x.comercio_id === comercioId && new Date(x.at).getTime() >= desde; }).length; }
 function VentanaReclamo(props) {
@@ -307,6 +322,58 @@ function VentanaReclamo(props) {
             {msg && <div style={{ fontSize: 12.5, color: "#F0A090", marginBottom: 8, lineHeight: 1.4 }}>{msg}</div>}
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={enviar} disabled={enviando} style={{ flex: 2, padding: "12px", borderRadius: 10, border: "none", background: enviando ? "#2A2A2A" : "#C1440E", color: "#fff", fontFamily: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>{enviando ? "Enviando…" : "Enviar a administración"}</button>
+              <button onClick={props.onCerrar} style={{ flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #2A2A2A", background: "none", color: "#9A9A9A", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Cancelar</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+// «Dejar opinión» de la tarjeta de un comercio amigo: estrellas y un comentario. Un socio, un comercio, una opinión por día.
+function VentanaOpinionComercio(props) {
+  var c = props.c, cupon = props.cupon;
+  var [est, setEst] = useState(0);
+  var [texto, setTexto] = useState("");
+  var [enviando, setEnviando] = useState(false);
+  var [msg, setMsg] = useState("");
+  var [listo, setListo] = useState(false);
+  function enviar() {
+    if (!est) { setMsg("Elegí cuántas estrellas le das."); return; }
+    setEnviando(true); setMsg("");
+    var hoy = new Date(); var dia = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
+    var id = "opcom_" + c.id + "_" + cupon.wsp + "_" + dia;
+    leerPauta(id).then(function (ya) {
+      if (ya) { setEnviando(false); setMsg("Ya dejaste tu opinión sobre este comercio hoy. ¡Gracias!"); return; }
+      var ahora = new Date().toISOString();
+      var obj = { comercio_id: c.id, comercio_nombre: c.nombre, wsp: cupon.wsp, nombre: cupon.nombre || "", estrellas: est, comentario: texto.trim().slice(0, 400), at: ahora, oculta: false };
+      fetch(SURL + "/rest/v1/pautas", { method: "POST", headers: { ...SH, "Prefer": "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id: id, ambito: "grupo_opinion_comercio", texto: JSON.stringify(obj), usuario: "", created_at: ahora, updated_at: ahora }) })
+        .then(function (r) { setEnviando(false); if (r.ok) setListo(true); else setMsg("No se pudo enviar. Probá de nuevo."); })
+        .catch(function () { setEnviando(false); setMsg("No se pudo enviar. Revisá tu conexión."); });
+    });
+  }
+  var inp = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#111", color: "#F0EDE8", fontFamily: "inherit", fontSize: 14, marginBottom: 8 };
+  return (
+    <div onClick={props.onCerrar} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 400, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={function (e) { e.stopPropagation(); }} style={{ background: "#141414", border: "1px solid #D4A01766", borderRadius: 16, padding: 16, width: "100%", maxWidth: 420, maxHeight: "88vh", overflowY: "auto", color: "#F0EDE8" }}>
+        {listo ? (
+          <div style={{ textAlign: "center", padding: "10px 4px" }}>
+            <div style={{ fontSize: 34 }}>⭐</div>
+            <div style={{ fontSize: 16, fontWeight: 800, margin: "6px 0" }}>¡Gracias por tu opinión!</div>
+            <div style={{ fontSize: 13.5, color: "#B8B8B8", lineHeight: 1.5 }}>Le llega a {c.nombre} y nos ayuda a que la comunidad mejore.</div>
+            <button onClick={props.onCerrar} style={{ marginTop: 14, padding: "11px 22px", borderRadius: 10, border: "none", background: "#1A6B8A", color: "#fff", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Cerrar</button>
+          </div>
+        ) : (
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>⭐ ¿Cómo te fue en {c.nombre}?</div>
+            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>La ven el comercio y administración de Grupo Nkt. No se publica con tu WhatsApp.</div>
+            <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
+              {[1, 2, 3, 4, 5].map(function (n) { return <button key={n} onClick={function () { setEst(n); }} style={{ fontSize: 34, background: "none", border: "none", cursor: "pointer", padding: "0 3px", color: n <= est ? "#D4A017" : "#3A3A3A" }}>★</button>; })}
+            </div>
+            <textarea value={texto} onChange={function (e) { setTexto(e.target.value); }} rows={3} maxLength={400} placeholder="Contanos cómo fue (opcional)" style={{ ...inp, resize: "vertical" }} />
+            {msg && <div style={{ fontSize: 12.5, color: "#F0A090", marginBottom: 8, lineHeight: 1.4 }}>{msg}</div>}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button onClick={enviar} disabled={enviando} style={{ flex: 2, padding: "12px", borderRadius: 10, border: "none", background: enviando ? "#2A2A2A" : "#D4A017", color: "#1A1200", fontFamily: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>{enviando ? "Enviando…" : "Enviar opinión"}</button>
               <button onClick={props.onCerrar} style={{ flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #2A2A2A", background: "none", color: "#9A9A9A", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Cancelar</button>
             </div>
           </div>
@@ -376,7 +443,8 @@ export async function subirLogoComercio(blob, id) {
 export function TarjetaComercio(props) {
   var c = props.c, color = c.color || "#1A6B8A";
   var [reclamando, setReclamando] = useState(false);
-  var [reclamando, setReclamando] = useState(false);
+  var [opinando, setOpinando] = useState(false);
+  var [avisoOpinar, setAvisoOpinar] = useState(false);
   var boton = { display: "block", textAlign: "center", padding: "11px 8px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#161616", color: "#F0EDE8", fontSize: 13, fontWeight: 700, textDecoration: "none" };
   var item = function (link, txt) { return link ? <a href={link} target="_blank" rel="noreferrer" style={boton}>{txt}</a> : <span style={{ ...boton, opacity: 0.4, cursor: "not-allowed" }} title="Pronto">{txt}</span>; };
   return (
@@ -399,7 +467,10 @@ export function TarjetaComercio(props) {
         {item(linkWeb(c.carta), "🍽️ Ver la carta")}
         {item(linkWsp(c.wsp, "Hola " + c.nombre + "! Los vi en la comunidad de Grupo Nkt."), "💬 Escribinos")}
         {item(linkWeb(c.instagram, "instagram"), "📸 Instagram")}
+        <button onClick={function () { if (props.cupon && props.cupon.wsp) setOpinando(true); else setAvisoOpinar(true); }} style={{ ...boton, gridColumn: "1 / -1", cursor: "pointer", fontFamily: "inherit", borderColor: "#D4A01788", color: "#F0D890" }}>⭐ Dejar opinión</button>
       </div>
+      {avisoOpinar && <div style={{ fontSize: 12.5, color: "#D4A017", textAlign: "center", marginTop: 8, lineHeight: 1.4 }}>Para opinar tenés que ser socio de la comunidad. Sumate arriba, en tu cupón, y después volvé acá.</div>}
+      {opinando && <VentanaOpinionComercio c={c} cupon={props.cupon} onCerrar={function () { setOpinando(false); }} />}
       {props.cupon && props.cupon.wsp && <button onClick={function () { setReclamando(true); }} style={{ display: "block", width: "100%", marginTop: 10, padding: "9px", borderRadius: 10, border: "1px solid #3A3A3A", background: "none", color: "#B0A090", fontFamily: "inherit", fontSize: 12.5, cursor: "pointer" }}>⚠️ Tuve un problema con este comercio</button>}
       {reclamando && <VentanaReclamo c={c} cupon={props.cupon} onCerrar={function () { setReclamando(false); }} />}
     </div>
@@ -448,6 +519,44 @@ function FranjaComercios(props) {
       </div>
       {sel && <div style={{ marginTop: 8 }}><TarjetaComercio c={sel} cupon={props.cupon} /></div>}
       {!props.sinCta && <CtaComercio wspAdmin={props.wspAdmin} />}
+    </div>
+  );
+}
+// Administración: las opiniones de los socios sobre cada comercio amigo. Se puede ocultar una (el comercio deja de verla).
+function PanelOpinionesComercios(props) {
+  var tarjeta = props.tarjeta;
+  var [lista, setLista] = useState(null);
+  var [abierto, setAbierto] = useState(false);
+  function recargar() { return cargarOpinionesComercios().then(setLista); }
+  useEffect(function () { recargar(); }, []);
+  function alternar(o) { var x = { ...o }; delete x.id; guardarFila(o.id, "grupo_opinion_comercio", { ...x, oculta: !o.oculta }).then(recargar); }
+  var porComercio = {};
+  (lista || []).forEach(function (o) { (porComercio[o.comercio_id] = porComercio[o.comercio_id] || { nombre: o.comercio_nombre, l: [] }).l.push(o); });
+  var ids = Object.keys(porComercio);
+  return (
+    <div style={tarjeta}>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} ⭐ Opiniones de los comercios amigos{lista ? " (" + lista.length + ")" : ""}</div>
+      {abierto && (
+        <div style={{ marginTop: 10 }}>
+          {lista && ids.length === 0 && <div style={{ fontSize: 12, color: "#8C8C8C" }}>Todavía no hay opiniones.</div>}
+          {ids.map(function (id) {
+            var g = porComercio[id], r = resumenOpiniones(lista, id);
+            return (
+              <div key={id} style={{ borderTop: "1px solid #1E1E1E", padding: "8px 0" }}>
+                <div style={{ fontSize: 13, fontWeight: 800 }}>{g.nombre} <span style={{ color: "#D4A017" }}>★ {r.n ? r.prom.toFixed(1).replace(".", ",") : "—"}</span> <span style={{ fontSize: 11, color: "#8C8C8C", fontWeight: 400 }}>· {r.n} visible{r.n === 1 ? "" : "s"}{g.l.length > r.n ? " · " + (g.l.length - r.n) + " oculta(s)" : ""}</span></div>
+                {g.l.slice(0, 15).map(function (o) {
+                  return (
+                    <div key={o.id} style={{ fontSize: 12, color: o.oculta ? "#6E6E6E" : "#C8C8C8", padding: "4px 0", opacity: o.oculta ? 0.7 : 1 }}>
+                      <span style={{ color: "#D4A017" }}>{"★".repeat(Number(o.estrellas) || 0)}</span> {o.nombre || "Socio"} · {new Date(o.at).toLocaleDateString("es-AR")}{o.comentario ? " — “" + o.comentario + "”" : ""}
+                      <span onClick={function () { alternar(o); }} style={{ marginLeft: 8, color: "#E0714A", cursor: "pointer", fontWeight: 700 }}>{o.oculta ? "mostrar" : "ocultar"}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -2838,6 +2947,7 @@ export function PanelComunidad() {
 
       <PanelSorteo tarjeta={tarjeta} socios={reales} cfg={cfg} setCfg={setCfg} />
       <PanelReclamos tarjeta={tarjeta} />
+      <PanelOpinionesComercios tarjeta={tarjeta} />
       <PanelComerciosRed tarjeta={tarjeta} socios={reales.length} />
     </div>
   );

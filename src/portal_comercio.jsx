@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones } from "./grupo.jsx";
 
 var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
@@ -86,6 +86,7 @@ export default function PortalComercio() {
     descargarPlaca(pub, formato).then(function () { setHaciendoPlaca(""); setMsgPlaca("✓ Listo, se bajó la imagen."); setTimeout(function () { setMsgPlaca(""); }, 5000); },
       function () { setHaciendoPlaca(""); setMsgPlaca("No se pudo armar la imagen. Probá de nuevo."); });
   }
+  var [opiniones, setOpiniones] = useState([]);                // las opiniones de los socios sobre este comercio
   var [canjes, setCanjes] = useState([]);                     // los canjes de este comercio
 
   useEffect(function () {
@@ -117,6 +118,7 @@ export default function PortalComercio() {
       cargarSociosPorComercio().then(function (o) { setSociosQR(o[id] || { total: 0, mes: 0 }); });
       cargarOfertasPremio().then(function (l) { setOfertas(l); });
       cargarPremios(true).then(setPremiosTodos); cargarSorteos().then(setSorteosHechos); cargarConfigGrupo().then(function (cf) { setTicketsOn(!!cf.ticketsActivo); });
+      cargarOpinionesComercios().then(function (l) { setOpiniones(l); });
       cargarCanjesComercios().then(function (l) { setCanjes(l.filter(function (x) { return x.comercio_id === id; })); });
       setPub(p); setCambio(c); setForm(base); setAcepta(!!p.pautas_ok_at || !!(c && c.datos && c.datos.pautas_ok)); setEstado("ok");
     })();
@@ -266,7 +268,7 @@ export default function PortalComercio() {
       {cambio && cambio.estado === "aprobado" && !msg && <div style={{ ...tarj, borderColor: "#3A7D4488", fontSize: 13.5, color: "#9FE0AA" }}>✓ Tu último cambio fue aprobado y ya está publicado.</div>}
 
       {!modoAlta && <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-        {[["tarjeta", "🏪 Mi tarjeta"], ["canje", "🎟️ Canjear cupón"], ["numeros", "📊 Mis números"], ["premios", "🎁 Sorteos"]].map(function (t) { var on = vista === t[0]; return <button key={t[0]} onClick={function () { setVista(t[0]); }} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, border: "1px solid " + (on ? "#1A6B8A" : "#2A2A2A"), background: on ? "#1A6B8A33" : "#111", color: on ? "#F0EDE8" : "#9A9A9A", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>; })}
+        {[["tarjeta", "🏪 Mi tarjeta"], ["canje", "🎟️ Canjear cupón"], ["numeros", "📊 Mis números"], ["opiniones", "⭐ Opiniones"], ["premios", "🎁 Sorteos"]].map(function (t) { var on = vista === t[0]; return <button key={t[0]} onClick={function () { setVista(t[0]); }} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, border: "1px solid " + (on ? "#1A6B8A" : "#2A2A2A"), background: on ? "#1A6B8A33" : "#111", color: on ? "#F0EDE8" : "#9A9A9A", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>; })}
       </div>}
 
       {vista === "canje" && !modoAlta && (
@@ -341,6 +343,26 @@ export default function PortalComercio() {
         );
       })()}
 
+      {vista === "opiniones" && !modoAlta && (function () {
+        var r = resumenOpiniones(opiniones, id);
+        return (
+          <div>
+            <div style={{ fontSize: 13, color: "#9A9A9A", margin: "0 2px 8px", lineHeight: 1.45 }}>Lo que los socios de la comunidad opinan de tu comercio. Se ve el nombre de pila, nunca el WhatsApp.</div>
+            <div style={{ ...tarj, textAlign: "center" }}>
+              <div style={{ fontSize: 34, fontWeight: 800, color: "#D4A017" }}>{r.n ? "★ " + r.prom.toFixed(1).replace(".", ",") : "—"}</div>
+              <div style={{ fontSize: 12.5, color: "#8C8C8C" }}>{r.n ? r.n + (r.n === 1 ? " opinión" : " opiniones") : "Todavía no hay opiniones. Los socios pueden dejarla desde tu tarjeta, con el botón ⭐ Dejar opinión."}</div>
+            </div>
+            {r.lista.slice(0, 30).map(function (o) {
+              return (
+                <div key={o.id} style={{ ...tarj, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 13, fontWeight: 800 }}><span style={{ color: "#D4A017" }}>{"★".repeat(Number(o.estrellas) || 0)}</span><span style={{ color: "#3A3A3A" }}>{"★".repeat(5 - (Number(o.estrellas) || 0))}</span> <span style={{ fontSize: 12, color: "#9A9A9A", fontWeight: 400 }}>{String(o.nombre || "Un socio").split(" ")[0]} · {new Date(o.at).toLocaleDateString("es-AR")}</span></div>
+                  {o.comentario && <div style={{ fontSize: 13, color: "#C8C8C8", marginTop: 4, lineHeight: 1.45 }}>“{o.comentario}”</div>}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
       {vista === "numeros" && !modoAlta && (function () {
         var r30 = resumenCanjes(canjes, id, 30), rt = resumenCanjes(canjes, id, 0);
         var caja = function (t, v, sub) { return <div style={{ flex: "1 1 120px", background: "#111", border: "1px solid #1E1E1E", borderRadius: 12, padding: "11px 12px" }}><div style={{ fontSize: 10, color: "#8C8C8C", textTransform: "uppercase", letterSpacing: 1 }}>{t}</div><div style={{ fontSize: 26, fontWeight: 800, color: "#F0EDE8", lineHeight: 1.15 }}>{v}</div>{sub && <div style={{ fontSize: 11, color: "#7E7E7E" }}>{sub}</div>}</div>; };

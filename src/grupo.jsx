@@ -2045,8 +2045,10 @@ export function GrupoNkt() {
           {cupon && <TarjetaOpinar historial={historial} conJuego={!!cfg.ticketsActivo} prueba={modoPrueba || !!cupon.prueba} />}
           {bNovedades}
           {hecho === "ok" && <div style={{ marginBottom: 14 }}>{bSumarse}</div>}
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Dónde usar tu cupón</div>
-          <div style={{ fontSize: 11.5, color: "#8C8C8C", margin: "0 4px 8px" }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
+          <div style={{ margin: "22px 0 12px", padding: "12px 14px", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#16110A)", boxShadow: "0 0 18px rgba(245,197,66,0.22)", textAlign: "center" }}>
+            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 23, fontWeight: 800, color: "#F5C542", lineHeight: 1.2 }}>📍 Dónde usar tu cupón</div>
+            <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3, lineHeight: 1.4 }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
+          </div>
           {bLocales}
           <BeneficiosJuntos cfg={cfg} comercios={comercios} />
           <CtaComercio wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />

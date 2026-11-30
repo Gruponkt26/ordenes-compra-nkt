@@ -1885,6 +1885,8 @@ export function GrupoNkt() {
         );
       });
   // Los tres locales de Grupo Nkt, como una fila de logos: al tocar uno se abre su tarjeta con todo lo que se puede hacer (uno a la vez).
+  // Y, en la misma grilla y sin división, los comercios amigos: se tocan igual y abren su propia tarjeta (uno a la vez entre todos).
+  var comercioSel = comercios.find(function (c) { return c.id === localSel; });
   var bLocales = (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: localSel ? 10 : 14 }}>
@@ -1899,8 +1901,20 @@ export function GrupoNkt() {
             </button>
           );
         })}
+        {comercios.map(function (c) {
+          var color = c.color || "#1A6B8A", on = localSel === c.id;
+          return (
+            <button key={"cm_" + c.id} onClick={function () { setLocalSel(on ? "" : c.id); }} aria-pressed={on} aria-label={c.nombre} style={{ position: "relative", cursor: "pointer", background: on ? color + "26" : "#111", border: "2px solid " + (on ? color : color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
+              {c.logo
+                ? <span style={{ background: "#fff", borderRadius: 9, padding: "4px 6px", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 44, boxSizing: "border-box" }}><img src={c.logo} alt={c.nombre} style={{ maxWidth: "100%", maxHeight: 34, width: "auto", height: "auto", objectFit: "contain", display: "block" }} /></span>
+                : <span style={{ fontSize: 13, fontWeight: 800, color: color, lineHeight: 1.15, textAlign: "center" }}>{c.nombre}</span>}
+              {promoVigente(c) && <span title="Tiene beneficio con tu cupón" style={{ position: "absolute", top: -7, right: -5, width: 23, height: 23, borderRadius: 12, background: color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🎟️</span>}
+            </button>
+          );
+        })}
       </div>
       {localSel && cartasLocales[localSel]}
+      {comercioSel && <TarjetaComercio c={comercioSel} cupon={cupon} />}
     </div>
   );
   var bSumarse = (
@@ -1964,9 +1978,9 @@ export function GrupoNkt() {
           {bNovedades}
           {hecho === "ok" && <div style={{ marginBottom: 14 }}>{bSumarse}</div>}
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Dónde usar tu cupón</div>
-          <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8", margin: "0 4px 8px" }}>🍷 Nuestros locales</div>
+          <div style={{ fontSize: 11.5, color: "#8C8C8C", margin: "0 4px 8px" }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
           {bLocales}
-          <FranjaComercios comercios={comercios} cupon={cupon} wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />
+          <CtaComercio wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Ayuda</div>
           {cupon && bInstructivo}
           {bInstalar}

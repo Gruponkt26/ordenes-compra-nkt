@@ -13965,7 +13965,9 @@ function PanelFichar(p){
                 <div><div style={{fontSize:11,color:"#9A9A9A",marginBottom:3}}>Salgo a las</div><input type="time" value={formHor.hasta} onChange={function(e){var v=e.target.value;setFormHor({...formHor,hasta:v});}} style={INPh}/></div>
               </div>
               <div style={{display:"flex",gap:6}}>
-                <button onClick={function(){ if(!/^\d{2}:\d{2}$/.test(formHor.desde)||!/^\d{2}:\d{2}$/.test(formHor.hasta)){alert("Poné la hora de entrada y la de salida.");return;} p.onTurnoDia(soyYo,hoyF,formHor.desde,formHor.hasta); setFormHor(null); }} style={{...BS("#D4A017"),flex:2,padding:"10px",fontSize:13,color:"#000"}}>Guardar</button>
+                <button onClick={function(){ if(!/^\d{2}:\d{2}$/.test(formHor.desde)||!/^\d{2}:\d{2}$/.test(formHor.hasta)){alert("Poné la hora de entrada y la de salida.");return;} var ahoraD=new Date(), ahoraMin=ahoraD.getHours()*60+ahoraD.getMinutes(), desdeMin=parseInt(formHor.desde.slice(0,2),10)*60+parseInt(formHor.desde.slice(3,5),10);
+                  if(ahoraMin-desdeMin>180&&!window.confirm("Pusiste que entrás a las "+formHor.desde+" y ya son las "+String(ahoraD.getHours()).padStart(2,"0")+":"+String(ahoraD.getMinutes()).padStart(2,"0")+".\n\n¿Es correcto? Si te equivocaste de hora, tocá Cancelar y corregilo."))return;
+                  p.onTurnoDia(soyYo,hoyF,formHor.desde,formHor.hasta); setFormHor(null); }} style={{...BS("#D4A017"),flex:2,padding:"10px",fontSize:13,color:"#000"}}>Guardar</button>
                 <button onClick={function(){setFormHor(null);}} style={{...GH,flex:1,padding:"10px",fontSize:12}}>Cancelar</button>
               </div>
               <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:7,lineHeight:1.4}}>Vale solo por hoy. Las horas y la llegada tarde se cuentan con este horario. Administración ve el cambio en el Registro.</div>
@@ -14873,7 +14875,18 @@ function PanelFichajes(p){
               <span style={{fontSize:12.5,fontWeight:700,color:f.tipo==="salida"?"#C1440E":"#3A7D44",fontVariantNumeric:"tabular-nums"}}>{f.hora}</span>
               {f._mad&&<span title="Salida de madrugada: es del turno de este día" style={{fontSize:10,color:"#8C8C8C"}}>🌙 madrugada del {DS[new Date(String(f.fecha).substring(0,10)+"T12:00:00").getDay()].toLowerCase()}</span>}
               <span style={{fontSize:11,color:otro?"#D4A017":(loc?loc.color:"#8C8C8C")}}>{loc?loc.emoji+" "+loc.nombre:f.local}{otro?" ⚠️":""}</span>
-              {emp&&TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)]&&<span title="El empleado cambió su horario de ese día" style={{fontSize:10.5,color:"#D4A017",fontWeight:700}}>🕐 horario del día: {TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].desde}–{TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].hasta}</span>}
+              {emp&&TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)]&&<span title={p.onCorregirHorarioDia&&TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].desde?"El empleado cambió su horario de ese día. Tocá para corregirlo.":"El empleado cambió su horario de ese día"} onClick={function(){
+                  var kd=emp.id+"|"+String(f.fecha).substring(0,10), td=TURNOS_DIA[kd];
+                  if(!p.onCorregirHorarioDia||!td||!td.desde)return;
+                  var rta=window.prompt("Horario de "+emp.nombre+" el "+fmtDate(String(f.fecha).substring(0,10))+": entrada y salida, por ejemplo 19:00-00:00.\n\nDejalo vacío para volver a su horario de siempre.",td.desde+"-"+td.hasta);
+                  if(rta===null)return;
+                  rta=rta.trim();
+                  if(rta===""){p.onCorregirHorarioDia(emp,String(f.fecha).substring(0,10),"","");return;}
+                  var mh=/^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/.exec(rta);
+                  if(!mh){alert("No entendí el horario. Escribilo así: 19:00-00:00");return;}
+                  var z=function(n){return String(n).padStart(2,"0");};
+                  p.onCorregirHorarioDia(emp,String(f.fecha).substring(0,10),z(mh[1])+":"+mh[2],z(mh[3])+":"+mh[4]);
+                }} style={{fontSize:10.5,color:"#D4A017",fontWeight:700,cursor:(p.onCorregirHorarioDia&&TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].desde)?"pointer":"default",textDecoration:(p.onCorregirHorarioDia&&TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].desde)?"underline dotted":"none"}}>🕐 horario del día: {TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].desde}–{TURNOS_DIA[emp.id+"|"+String(f.fecha).substring(0,10)].hasta}</span>}
               {tarde>0&&<span title="Llegó después de su horario de entrada" style={{fontSize:10.5,color:"#E07B00",fontWeight:800}}>⏰ tarde {tarde>=60?Math.floor(tarde/60)+" h "+(tarde%60)+" min":tarde+" min"}</span>}
               {cel&&<span title="Esta marca se hizo desde un celular que usa otra persona" style={{fontSize:10.5,color:"#B07CE0",fontWeight:800}}>📱 {cel.txt}</span>}
               {f.manual&&<span title="Carga manual" style={{fontSize:10,color:"#7E7E7E"}}>✎</span>}
@@ -31474,8 +31487,8 @@ export default function App() {
     guardarOfPauta("turno_dia",{id:"turnodia_"+emp.id+"_"+diaNoVino,empleado_id:emp.id,fecha:diaNoVino,franco:true,motivo:motivo,usuario:(cu&&cu.nombre)||""});
     guardarOfPauta("turno_dia",{id:"turnodia_"+emp.id+"_"+diaTrabajo,empleado_id:emp.id,fecha:diaTrabajo,desde:t.desde,hasta:t.hasta,local:t.local||"",motivo:motivo,usuario:(cu&&cu.nombre)||""});
   }
-  function guardarTurnoDia(emp,fecha,desde,hasta){
-    guardarOfPauta("turno_dia",{id:"turnodia_"+emp.id+"_"+fecha,empleado_id:emp.id,fecha:fecha,desde:desde,hasta:hasta,usuario:emp.nombre});
+  function guardarTurnoDia(emp,fecha,desde,hasta,quien){
+    guardarOfPauta("turno_dia",{id:"turnodia_"+emp.id+"_"+fecha,empleado_id:emp.id,fecha:fecha,desde:desde,hasta:hasta,usuario:quien||emp.nombre});
   }
   var cambiosJornada=[];
   var jornadaHist={};
@@ -32701,7 +32714,7 @@ export default function App() {
               {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")&&<ProbarUbicacion localesDatos={localesDatos}/>}
               {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")&&<InformeUbicacionFichajes fichajes={fichajes} localesDatos={localesDatos}/>}
               {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")
-                ?<PanelFichajes fichajes={fichajes} empleados={empleados} users={users} usuario={cu.nombre} desdeFijado={!!cfgFichaje} onSaveAnticipo={function(m){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_anticipo",anticipo:m});}} onSaveDesde={function(d){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_desde",desde:d});}}
+                ?<PanelFichajes fichajes={fichajes} empleados={empleados} users={users} usuario={cu.nombre} onCorregirHorarioDia={function(emp,fecha,desde,hasta){guardarTurnoDia(emp,fecha,desde,hasta,cu.nombre);}} desdeFijado={!!cfgFichaje} onSaveAnticipo={function(m){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_anticipo",anticipo:m});}} onSaveDesde={function(d){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_desde",desde:d});}}
                    puedeEditar={esSofia} onFichar={guardarFichaje} onDelete={borrarFichaje} onDeleteMes={borrarFichajesMes}
                    justificativos={justificativos} onSaveJustif={guardarJustif} onDeleteJustif={borrarJustif} vacaciones={vacaciones}
                    localesDatos={localesDatos}

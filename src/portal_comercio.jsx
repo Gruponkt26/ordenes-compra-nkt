@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO } from "./grupo.jsx";
 
 var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
@@ -352,10 +352,19 @@ export default function PortalComercio() {
               <div style={{ fontSize: 34, fontWeight: 800, color: "#D4A017" }}>{r.n ? "★ " + r.prom.toFixed(1).replace(".", ",") : "—"}</div>
               <div style={{ fontSize: 12.5, color: "#8C8C8C" }}>{r.n ? r.n + (r.n === 1 ? " opinión" : " opiniones") : "Todavía no hay opiniones. Los socios pueden dejarla desde tu tarjeta, con el botón ⭐ Dejar opinión."}</div>
             </div>
+            {r.n > 0 && PREGUNTAS_COMERCIO.some(function (q) { return r.por[q[0]].n > 0; }) && (
+              <div style={{ ...tarj, padding: "10px 12px" }}>
+                {PREGUNTAS_COMERCIO.map(function (q) {
+                  var x = r.por[q[0]];
+                  return <div key={q[0]} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: "#C8C8C8" }}>{q[1]}</span><b style={{ color: "#D4A017" }}>{x.n ? "★ " + x.prom.toFixed(1).replace(".", ",") : "—"}</b></div>;
+                })}
+              </div>
+            )}
             {r.lista.slice(0, 30).map(function (o) {
               return (
                 <div key={o.id} style={{ ...tarj, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 13, fontWeight: 800 }}><span style={{ color: "#D4A017" }}>{"★".repeat(Number(o.estrellas) || 0)}</span><span style={{ color: "#3A3A3A" }}>{"★".repeat(5 - (Number(o.estrellas) || 0))}</span> <span style={{ fontSize: 12, color: "#9A9A9A", fontWeight: 400 }}>{String(o.nombre || "Un socio").split(" ")[0]} · {new Date(o.at).toLocaleDateString("es-AR")}</span></div>
+                  <div style={{ fontSize: 13, fontWeight: 800 }}><span style={{ color: "#D4A017" }}>{"★".repeat(Math.round(Number(o.estrellas) || 0))}</span><span style={{ color: "#3A3A3A" }}>{"★".repeat(5 - Math.round(Number(o.estrellas) || 0))}</span> <span style={{ fontSize: 12, color: "#9A9A9A", fontWeight: 400 }}>{String(o.nombre || "Un socio").split(" ")[0]} · {new Date(o.at).toLocaleDateString("es-AR")}</span></div>
+                  {detalleOpinion(o) && <div style={{ fontSize: 11.5, color: "#8C8C8C", marginTop: 3 }}>{detalleOpinion(o)}</div>}
                   {o.comentario && <div style={{ fontSize: 13, color: "#C8C8C8", marginTop: 4, lineHeight: 1.45 }}>“{o.comentario}”</div>}
                 </div>
               );

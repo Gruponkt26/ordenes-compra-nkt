@@ -272,11 +272,23 @@ export async function cargarOpinionesComercios() {
     return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
   } catch (e) { return []; }
 }
-// Promedio y cantidad de las opiniones visibles (no ocultas) de un comercio.
+// Las cuatro preguntas de la opinión sobre un comercio (cada una de 1 a 5 estrellas). Las opiniones viejas, de una sola nota, no tienen detalle.
+export var PREGUNTAS_COMERCIO = [["atencion", "Cómo te atendieron"], ["productos", "Calidad de los productos"], ["ambiente", "Ambiente"], ["limpieza", "Limpieza"]];
+// Promedio general, cantidad y promedio de cada pregunta de las opiniones visibles (no ocultas) de un comercio.
 export function resumenOpiniones(lista, comercioId) {
   var l = (lista || []).filter(function (x) { return x.comercio_id === comercioId && !x.oculta; });
   var suma = l.reduce(function (a, x) { return a + (Number(x.estrellas) || 0); }, 0);
-  return { n: l.length, prom: l.length ? suma / l.length : 0, lista: l };
+  var por = {};
+  PREGUNTAS_COMERCIO.forEach(function (q) {
+    var v = l.filter(function (x) { return x.detalle && Number(x.detalle[q[0]]) > 0; }).map(function (x) { return Number(x.detalle[q[0]]); });
+    por[q[0]] = { n: v.length, prom: v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : 0 };
+  });
+  return { n: l.length, prom: l.length ? suma / l.length : 0, lista: l, por: por };
+}
+// Una línea con la nota de cada pregunta de una opinión ("Atención 5 · Productos 4 …"); vacía si es una opinión vieja.
+export function detalleOpinion(o) {
+  if (!o || !o.detalle) return "";
+  return PREGUNTAS_COMERCIO.filter(function (q) { return Number(o.detalle[q[0]]) > 0; }).map(function (q) { return q[1].replace("Cómo te atendieron", "Atención").replace("Calidad de los productos", "Productos") + " " + o.detalle[q[0]]; }).join(" · ");
 }
 // Cuántos reclamos tiene un comercio en los últimos 30 días (para marcar los que conviene revisar).
 export function reclamosDe(lista, comercioId) { var desde = Date.now() - 30 * 864e5; return (lista || []).filter(function (x) { return x.comercio_id === comercioId && new Date(x.at).getTime() >= desde; }).length; }
@@ -333,20 +345,21 @@ function VentanaReclamo(props) {
 // «Dejar opinión» de la tarjeta de un comercio amigo: estrellas y un comentario. Un socio, un comercio, una opinión por día.
 function VentanaOpinionComercio(props) {
   var c = props.c, cupon = props.cupon;
-  var [est, setEst] = useState(0);
+  var [ests, setEsts] = useState({});   // estrellas de cada pregunta: {atencion: 5, productos: 4, …}
   var [texto, setTexto] = useState("");
   var [enviando, setEnviando] = useState(false);
   var [msg, setMsg] = useState("");
   var [listo, setListo] = useState(false);
   function enviar() {
-    if (!est) { setMsg("Elegí cuántas estrellas le das."); return; }
+    if (PREGUNTAS_COMERCIO.some(function (q) { return !ests[q[0]]; })) { setMsg("Falta calificar: poné estrellas en las cuatro preguntas."); return; }
+    var prom = Math.round(PREGUNTAS_COMERCIO.reduce(function (a, q) { return a + ests[q[0]]; }, 0) / PREGUNTAS_COMERCIO.length * 100) / 100;
     setEnviando(true); setMsg("");
     var hoy = new Date(); var dia = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
     var id = "opcom_" + c.id + "_" + cupon.wsp + "_" + dia;
     leerPauta(id).then(function (ya) {
       if (ya) { setEnviando(false); setMsg("Ya dejaste tu opinión sobre este comercio hoy. ¡Gracias!"); return; }
       var ahora = new Date().toISOString();
-      var obj = { comercio_id: c.id, comercio_nombre: c.nombre, wsp: cupon.wsp, nombre: cupon.nombre || "", estrellas: est, comentario: texto.trim().slice(0, 400), at: ahora, oculta: false };
+      var obj = { comercio_id: c.id, comercio_nombre: c.nombre, wsp: cupon.wsp, nombre: cupon.nombre || "", estrellas: prom, detalle: { ...ests }, comentario: texto.trim().slice(0, 400), at: ahora, oculta: false };
       fetch(SURL + "/rest/v1/pautas", { method: "POST", headers: { ...SH, "Prefer": "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id: id, ambito: "grupo_opinion_comercio", texto: JSON.stringify(obj), usuario: "", created_at: ahora, updated_at: ahora }) })
         .then(function (r) { setEnviando(false); if (r.ok) setListo(true); else setMsg("No se pudo enviar. Probá de nuevo."); })
         .catch(function () { setEnviando(false); setMsg("No se pudo enviar. Revisá tu conexión."); });
@@ -367,9 +380,16 @@ function VentanaOpinionComercio(props) {
           <div>
             <div style={{ fontSize: 16, fontWeight: 800 }}>⭐ ¿Cómo te fue en {c.nombre}?</div>
             <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>La ven el comercio y administración de Grupo Nkt. No se publica con tu WhatsApp.</div>
-            <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
-              {[1, 2, 3, 4, 5].map(function (n) { return <button key={n} onClick={function () { setEst(n); }} style={{ fontSize: 34, background: "none", border: "none", cursor: "pointer", padding: "0 3px", color: n <= est ? "#D4A017" : "#3A3A3A" }}>★</button>; })}
-            </div>
+            {PREGUNTAS_COMERCIO.map(function (q) {
+              return (
+                <div key={q[0]} style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "#E8E4DE", textAlign: "center" }}>{q[1]}</div>
+                  <div style={{ display: "flex", justifyContent: "center", gap: 4 }}>
+                    {[1, 2, 3, 4, 5].map(function (n) { return <button key={n} onClick={function () { setEsts(function (e) { var o = { ...e }; o[q[0]] = n; return o; }); }} style={{ fontSize: 30, background: "none", border: "none", cursor: "pointer", padding: "0 3px", lineHeight: 1.1, color: n <= (ests[q[0]] || 0) ? "#D4A017" : "#3A3A3A" }}>★</button>; })}
+                  </div>
+                </div>
+              );
+            })}
             <textarea value={texto} onChange={function (e) { setTexto(e.target.value); }} rows={3} maxLength={400} placeholder="Contanos cómo fue (opcional)" style={{ ...inp, resize: "vertical" }} />
             {msg && <div style={{ fontSize: 12.5, color: "#F0A090", marginBottom: 8, lineHeight: 1.4 }}>{msg}</div>}
             <div style={{ display: "flex", gap: 8 }}>
@@ -547,7 +567,7 @@ function PanelOpinionesComercios(props) {
                 {g.l.slice(0, 15).map(function (o) {
                   return (
                     <div key={o.id} style={{ fontSize: 12, color: o.oculta ? "#6E6E6E" : "#C8C8C8", padding: "4px 0", opacity: o.oculta ? 0.7 : 1 }}>
-                      <span style={{ color: "#D4A017" }}>{"★".repeat(Number(o.estrellas) || 0)}</span> {o.nombre || "Socio"} · {new Date(o.at).toLocaleDateString("es-AR")}{o.comentario ? " — “" + o.comentario + "”" : ""}
+                      <span style={{ color: "#D4A017" }}>{"★".repeat(Math.round(Number(o.estrellas) || 0))}</span> {o.nombre || "Socio"} · {new Date(o.at).toLocaleDateString("es-AR")}{detalleOpinion(o) ? " · " + detalleOpinion(o) : ""}{o.comentario ? " — “" + o.comentario + "”" : ""}
                       <span onClick={function () { alternar(o); }} style={{ marginLeft: 8, color: "#E0714A", cursor: "pointer", fontWeight: 700 }}>{o.oculta ? "mostrar" : "ocultar"}</span>
                     </div>
                   );

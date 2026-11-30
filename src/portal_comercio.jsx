@@ -5,9 +5,9 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu } from "./grupo.jsx";
 
-var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
+var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
   "Respeto el beneficio que publico, en las condiciones que publico, a todo socio que muestre su cupón.",
   "Atiendo al socio igual que a cualquier otro cliente.",
@@ -19,6 +19,30 @@ var PAUTAS = [
 ];
 function hoyISO() { var h = new Date(); return h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0"); }
 
+// Carga de la carta: una fila por producto (categoría opcional, nombre y precio). Se guarda como un texto JSON en el campo «menu».
+function EditorMenu(props) {
+  var [filas, setFilas] = useState(function () { var l = leerMenu(props.valor); return l.length ? l : []; });
+  function emitir(l) { setFilas(l); props.onChange(JSON.stringify(l.filter(function (x) { return String(x.n || "").trim(); }).map(function (x) { return { c: String(x.c || "").trim(), n: String(x.n).trim().slice(0, 60), p: Math.max(0, Number(x.p) || 0) }; }))); }
+  function cambiar(i, k, v) { var l = filas.map(function (x, j) { return j === i ? { ...x, [k]: v } : x; }); emitir(l); }
+  var cats = []; filas.forEach(function (x) { if (x.c && cats.indexOf(x.c) < 0) cats.push(x.c); });
+  var inp = props.inp;
+  return (
+    <div>
+      <datalist id="cats-menu">{cats.map(function (c) { return <option key={c} value={c} />; })}</datalist>
+      {filas.map(function (x, i) {
+        return (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 92px 34px", gap: 6, marginBottom: 6 }}>
+            <input value={x.n} onChange={function (e) { cambiar(i, "n", e.target.value); }} placeholder="Producto" maxLength={60} style={inp} />
+            <input value={x.p === 0 && !x.n ? "" : x.p} onChange={function (e) { cambiar(i, "p", e.target.value.replace(/[^\d.]/g, "")); }} inputMode="numeric" placeholder="Precio $" style={inp} />
+            <button type="button" onClick={function () { emitir(filas.filter(function (_, j) { return j !== i; })); }} title="Quitar" style={{ border: "1px solid #2A2A2A", background: "none", color: "#E0714A", borderRadius: 10, cursor: "pointer", fontSize: 16 }}>✕</button>
+            <input list="cats-menu" value={x.c} onChange={function (e) { cambiar(i, "c", e.target.value); }} placeholder="Categoría (ej: Cafés, Tortas) — opcional" style={{ ...inp, gridColumn: "1 / -1", fontSize: 13, padding: "8px 12px" }} />
+          </div>
+        );
+      })}
+      <button type="button" onClick={function () { if (filas.length < 80) emitir(filas.concat([{ c: filas.length ? filas[filas.length - 1].c : "", n: "", p: "" }])); }} style={{ padding: "9px 14px", borderRadius: 10, border: "1px dashed #3A3A3A", background: "none", color: "#B8B8B8", fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>+ Agregar producto</button>
+    </div>
+  );
+}
 export default function PortalComercio() {
   var q = new URLSearchParams(window.location.search);
   var id = q.get("c") || "", clave = q.get("k") || "";
@@ -436,6 +460,9 @@ export default function PortalComercio() {
         <textarea value={form.horarios || ""} onChange={function (e) { setF("horarios", e.target.value); }} rows={2} placeholder="Ej: Lun a Sáb de 8 a 20 h" style={{ ...inp, resize: "vertical" }} />
         <label style={lbl}>WhatsApp</label>
         <input value={form.wsp || ""} onChange={function (e) { setF("wsp", e.target.value); }} inputMode="tel" placeholder="Ej: 2914123456" style={inp} />
+        <label style={lbl}>Tu carta: productos y precios (opcional)</label>
+        <div style={{ fontSize: 12, color: "#8C8C8C", margin: "-2px 0 8px", lineHeight: 1.45 }}>Los socios la ven dentro de la app, en «Ver la carta». Como el resto de tu tarjeta, la revisa administración antes de publicarla.</div>
+        <EditorMenu valor={form.menu} onChange={function (v) { setF("menu", v); }} inp={inp} />
         <label style={lbl}>Enlace de tu carta (opcional)</label>
         <input value={form.carta || ""} onChange={function (e) { setF("carta", e.target.value); }} placeholder="Ej: tucomercio.com/carta" style={inp} />
         <label style={lbl}>Instagram (opcional)</label>

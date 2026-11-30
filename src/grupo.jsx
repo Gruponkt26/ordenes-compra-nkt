@@ -342,6 +342,32 @@ function VentanaReclamo(props) {
     </div>
   );
 }
+// La carta de un comercio amigo, dentro de la app: productos y precios por categoría.
+function VentanaCarta(props) {
+  var c = props.c, items = leerMenu(c.menu), cats = [];
+  items.forEach(function (x) { var k = x.c || "Carta"; if (cats.indexOf(k) < 0) cats.push(k); });
+  var color = c.color || "#1A6B8A";
+  return (
+    <div onClick={props.onCerrar} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 400, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={function (e) { e.stopPropagation(); }} style={{ background: "#141414", border: "1px solid " + color + "88", borderRadius: 16, padding: 16, width: "100%", maxWidth: 420, maxHeight: "88vh", overflowY: "auto", color: "#F0EDE8" }}>
+        <div style={{ fontSize: 17, fontWeight: 800, textAlign: "center" }}>🍽️ Carta de {c.nombre}</div>
+        {cats.map(function (k) {
+          return (
+            <div key={k} style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: color, marginBottom: 4 }}>{k}</div>
+              {items.filter(function (x) { return (x.c || "Carta") === k; }).map(function (x, i) {
+                return <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid #1E1E1E", fontSize: 14 }}><span>{x.n}</span><b style={{ whiteSpace: "nowrap" }}>{precioAR(x.p)}</b></div>;
+              })}
+            </div>
+          );
+        })}
+        <div style={{ fontSize: 11, color: "#8C8C8C", textAlign: "center", marginTop: 12 }}>Precios cargados por el comercio; pueden cambiar.</div>
+        {linkWeb(c.carta) && <a href={linkWeb(c.carta)} target="_blank" rel="noreferrer" style={{ display: "block", textAlign: "center", marginTop: 10, padding: "10px", borderRadius: 10, border: "1px solid #2A2A2A", color: "#F0EDE8", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Ver su carta completa en la web ↗</a>}
+        <button onClick={props.onCerrar} style={{ display: "block", width: "100%", marginTop: 10, padding: "11px", borderRadius: 10, border: "none", background: color, color: "#fff", fontFamily: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Cerrar</button>
+      </div>
+    </div>
+  );
+}
 // «Dejar opinión» de la tarjeta de un comercio amigo: estrellas y un comentario. Un socio, un comercio, una opinión por día.
 function VentanaOpinionComercio(props) {
   var c = props.c, cupon = props.cupon;
@@ -428,7 +454,17 @@ export async function cargarAltasComercios() {
     return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
   } catch (e) { return []; }
 }
-var ETIQ_COMERCIO = { nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
+// La carta del comercio (productos y precios) viaja en el campo «menu» como un texto JSON: [{c: categoría, n: nombre, p: precio}]. Así pasa por la
+// misma aprobación que el resto de la tarjeta.
+export function leerMenu(v) {
+  try {
+    var a = typeof v === "string" ? JSON.parse(v || "[]") : (Array.isArray(v) ? v : []);
+    return (Array.isArray(a) ? a : []).filter(function (x) { return x && String(x.n || "").trim(); }).map(function (x) { return { c: String(x.c || "").trim(), n: String(x.n).trim(), p: Number(x.p) >= 0 ? Number(x.p) : 0 }; });
+  } catch (e) { return []; }
+}
+export function precioAR(n) { return "$" + (Math.round(Number(n) || 0)).toLocaleString("es-AR"); }
+function resumenMenu(v) { var l = leerMenu(v); return l.length ? l.length + " producto" + (l.length === 1 ? "" : "s") + ": " + l.slice(0, 3).map(function (x) { return x.n + " " + precioAR(x.p); }).join(", ") + (l.length > 3 ? "…" : "") : "—"; }
+var ETIQ_COMERCIO = { menu: "Productos y precios", nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
 async function guardarComercio(c) { var o = { ...c }; var id = o.id; delete o.id; return guardarFila(id, "grupo_comercio", o); }
 // Borra varias filas de pautas de una vez (por id).
 async function borrarFilas(ids) {
@@ -464,6 +500,7 @@ export function TarjetaComercio(props) {
   var c = props.c, color = c.color || "#1A6B8A";
   var [reclamando, setReclamando] = useState(false);
   var [opinando, setOpinando] = useState(false);
+  var [viendoCarta, setViendoCarta] = useState(false);
   var [avisoOpinar, setAvisoOpinar] = useState(false);
   var boton = { display: "block", textAlign: "center", padding: "11px 8px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#161616", color: "#F0EDE8", fontSize: 13, fontWeight: 700, textDecoration: "none" };
   var item = function (link, txt) { return link ? <a href={link} target="_blank" rel="noreferrer" style={boton}>{txt}</a> : <span style={{ ...boton, opacity: 0.4, cursor: "not-allowed" }} title="Pronto">{txt}</span>; };
@@ -484,12 +521,15 @@ export function TarjetaComercio(props) {
       )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
         {item(c.direccion ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(c.direccion + " Punta Alta") : "", "📍 Cómo llegar")}
-        {item(linkWeb(c.carta), "🍽️ Ver la carta")}
+        {leerMenu(c.menu).length > 0
+          ? <button onClick={function () { setViendoCarta(true); }} style={{ ...boton, cursor: "pointer", fontFamily: "inherit" }}>🍽️ Ver la carta</button>
+          : item(linkWeb(c.carta), "🍽️ Ver la carta")}
         {item(linkWsp(c.wsp, "Hola " + c.nombre + "! Los vi en la comunidad de Grupo Nkt."), "💬 Escribinos")}
         {item(linkWeb(c.instagram, "instagram"), "📸 Instagram")}
         <button onClick={function () { if (props.cupon && props.cupon.wsp) setOpinando(true); else setAvisoOpinar(true); }} style={{ ...boton, gridColumn: "1 / -1", cursor: "pointer", fontFamily: "inherit", borderColor: "#D4A01788", color: "#F0D890" }}>⭐ Dejar opinión</button>
       </div>
       {avisoOpinar && <div style={{ fontSize: 12.5, color: "#D4A017", textAlign: "center", marginTop: 8, lineHeight: 1.4 }}>Para opinar tenés que ser socio de la comunidad. Sumate arriba, en tu cupón, y después volvé acá.</div>}
+      {viendoCarta && <VentanaCarta c={c} onCerrar={function () { setViendoCarta(false); }} />}
       {opinando && <VentanaOpinionComercio c={c} cupon={props.cupon} onCerrar={function () { setOpinando(false); }} />}
       {props.cupon && props.cupon.wsp && <button onClick={function () { setReclamando(true); }} style={{ display: "block", width: "100%", marginTop: 10, padding: "9px", borderRadius: 10, border: "1px solid #3A3A3A", background: "none", color: "#B0A090", fontFamily: "inherit", fontSize: 12.5, cursor: "pointer" }}>⚠️ Tuve un problema con este comercio</button>}
       {reclamando && <VentanaReclamo c={c} cupon={props.cupon} onCerrar={function () { setReclamando(false); }} />}
@@ -1229,7 +1269,7 @@ function PanelComerciosRed(props) {
                     <div key={k} style={{ fontSize: 12.5, padding: "4px 0", borderTop: "1px solid #1E1A10", lineHeight: 1.4 }}>
                       <b style={{ color: "#E5C467" }}>{ETIQ_COMERCIO[k]}:</b>{" "}
                       {k === "logo" ? <span>logo nuevo <img src={(cam.datos || {}).logo} alt="" style={{ height: 24, background: "#fff", borderRadius: 4, verticalAlign: "middle" }} /></span>
-                        : <span><span style={{ color: "#8C8C8C", textDecoration: "line-through" }}>{String(c[k] || "—")}</span> → <span style={{ color: "#F0EDE8" }}>{String((cam.datos || {})[k] || "—")}</span>{cam.base && String(c[k] || "") !== String(cam.base[k] || "") ? <span style={{ color: "#E0A050", fontSize: 11 }}> ⚠️ vos lo cambiaste desde que el comercio lo envió</span> : null}</span>}
+                        : <span><span style={{ color: "#8C8C8C", textDecoration: "line-through" }}>{k === "menu" ? resumenMenu(c[k]) : String(c[k] || "—")}</span> → <span style={{ color: "#F0EDE8" }}>{k === "menu" ? resumenMenu((cam.datos || {})[k]) : String((cam.datos || {})[k] || "—")}</span>{cam.base && String(c[k] || "") !== String(cam.base[k] || "") ? <span style={{ color: "#E0A050", fontSize: 11 }}> ⚠️ vos lo cambiaste desde que el comercio lo envió</span> : null}</span>}
                     </div>); })}
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <button onClick={function () { aprobar(c, cam); }} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#3A7D44", color: "#fff", fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>✓ Aprobar y publicar</button>

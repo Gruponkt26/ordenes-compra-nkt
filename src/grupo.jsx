@@ -536,6 +536,34 @@ export function TarjetaComercio(props) {
     </div>
   );
 }
+// Todos los beneficios de la comunidad en una sola lista: lo que da el cupón en cada local y la promo vigente de cada comercio amigo.
+function BeneficiosJuntos(props) {
+  var cfg = props.cfg, comercios = props.comercios || [];
+  var filas = LOCALES_GRUPO.map(function (l) {
+    var b = benefPara(cfg, l.id);
+    return { id: l.id, nombre: l.nombre, color: l.color, texto: b || (pctPara(cfg, l.id) + "% de descuento"), extra: "Con tu cupón" };
+  }).concat(comercios.filter(function (c) { return promoVigente(c); }).map(function (c) {
+    return { id: c.id, nombre: c.nombre, color: c.color || "#1A6B8A", texto: promoVigente(c), extra: [c.promo_hasta ? "hasta el " + fechaCorta(c.promo_hasta) : "", c.promo_cond || ""].filter(Boolean).join(" · ") };
+  }));
+  return (
+    <div style={{ background: "#111", border: "1px solid #2A2A2A", borderRadius: 16, padding: "13px 12px", marginBottom: 14 }}>
+      <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8", marginBottom: 2 }}>🎟️ Todos los beneficios</div>
+      <div style={{ fontSize: 11.5, color: "#8C8C8C", marginBottom: 8 }}>Lo que te da tu cupón hoy en cada lugar de la comunidad.</div>
+      {filas.map(function (f) {
+        return (
+          <div key={f.id} style={{ borderTop: "1px solid #1E1E1E", padding: "8px 0", display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <span style={{ width: 4, alignSelf: "stretch", borderRadius: 2, background: f.color, flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: f.color, filter: "brightness(1.3)" }}>{f.nombre}</div>
+              <div style={{ fontSize: 14, color: "#F0EDE8", fontWeight: 700, lineHeight: 1.35 }}>🎁 {f.texto}</div>
+              {f.extra && <div style={{ fontSize: 11.5, color: "#9A9A9A", marginTop: 1 }}>{f.extra}</div>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 // Franja de comercios amigos, justo debajo del cupón: se desliza de costado y, al tocar uno, se abre su tarjeta completa.
 // Invitación a los comercios: bloque destacado + consulta por WhatsApp. Lo ven todos (socios y quien todavía no se unió).
 function CtaComercio(props) {
@@ -1357,7 +1385,7 @@ export async function cargarNovedades() {
   try {
     var r = await fetch(SURL + "/rest/v1/pautas?ambito=eq.grupo_novedad&order=created_at.desc&limit=60", { headers: SH });
     var d = await r.json();
-    return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
+    return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, fila_at: f.created_at, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
   } catch (e) { return []; }
 }
 // Foto de una novedad: se achica sola en el celular o la compu (a ~1200 px de ancho, JPEG comprimido, unos 150 a 300 KB) antes de subirla.
@@ -1648,7 +1676,9 @@ export function GrupoNkt() {
       var activos = {}; r[2].forEach(function (c) { activos[c.id] = true; });
       var delGrupo = r[0].filter(novedadVisible).slice(0, 8);
       var deComercios = r[1].filter(function (n) { return n.estado === "aprobada" && novedadVisible(n) && activos[n.comercio_id]; }).slice(0, 6);
-      setNovedades(delGrupo.concat(deComercios));   // primero las del Grupo Nkt, después las de los comercios amigos
+      // Todas juntas, sin división entre Grupo Nkt y comercios amigos: las más nuevas primero.
+      var cuando = function (n) { return new Date(n.creado || n.enviado_at || n.fila_at || 0).getTime() || 0; };
+      setNovedades(delGrupo.concat(deComercios).sort(function (a, b) { return cuando(b) - cuando(a); }));
     });
   }, []);
   // Si el miembro abre el portal desde el ícono de la app (no desde el navegador), queda anotado una vez por visita.
@@ -1813,14 +1843,12 @@ export function GrupoNkt() {
             <span style={{ fontFamily: "'Playfair Display',serif", fontSize: 24, fontWeight: 800, color: "#F5C542", letterSpacing: 0.5 }}>Novedades</span>
             <span style={{ background: "#C1440E", color: "#fff", borderRadius: 12, fontSize: 12, fontWeight: 800, padding: "2px 9px", animation: "nktPulso 1.6s ease-in-out infinite" }}>{novedades.length}</span>
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: "#C8B27A", marginBottom: 8 }}>Promos, platos nuevos y beneficios de Grupo Nkt</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: "#C8B27A", marginBottom: 8 }}>Promos, platos nuevos y beneficios de los locales y los comercios amigos</div>
           {novedades.map(function (n, i) {
             var l = LOCALES_GRUPO.find(function (x) { return x.id === n.local; });
             var nuevo = (n.creado || n.enviado_at) && (Date.now() - new Date(n.creado || n.enviado_at).getTime()) < 7 * 86400000;
-            var primeraDeComercio = n.comercio && (i === 0 || !novedades[i - 1].comercio);
             return (
               <div key={n.id}>
-              {primeraDeComercio && <div style={{ textAlign: "center", fontSize: 12.5, fontWeight: 800, color: "#C8B27A", margin: "16px 0 2px", letterSpacing: 0.5 }}>🤝 De los comercios amigos</div>}
               <div style={{ background: "rgba(0,0,0,0.35)", border: "1px solid " + (n.comercio ? (n.color || "#1A6B8A") + "88" : (l ? l.color + "88" : "#D4A01755")), borderRadius: 12, padding: "11px 12px", marginTop: 9 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 17, fontWeight: 800, color: "#FFF3D0", lineHeight: 1.25 }}>{n.titulo}</span>
@@ -2020,6 +2048,7 @@ export function GrupoNkt() {
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Dónde usar tu cupón</div>
           <div style={{ fontSize: 11.5, color: "#8C8C8C", margin: "0 4px 8px" }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
           {bLocales}
+          <BeneficiosJuntos cfg={cfg} comercios={comercios} />
           <CtaComercio wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Ayuda</div>
           {cupon && bInstructivo}

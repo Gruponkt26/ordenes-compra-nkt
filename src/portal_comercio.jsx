@@ -64,7 +64,7 @@ export default function PortalComercio() {
   var [msg, setMsg] = useState("");
   var [error, setError] = useState("");
   var [novs, setNovs] = useState([]);                       // las novedades que mandó este comercio
-  var [nov, setNov] = useState({ titulo: "", texto: "", foto_url: "", hasta: "" });
+  var [nov, setNov] = useState({ titulo: "", texto: "", foto_url: "", hasta: "", repetir: false });
   var [subiendoFoto, setSubiendoFoto] = useState(false);
   var [enviandoNov, setEnviandoNov] = useState(false);
   var [msgNov, setMsgNov] = useState("");
@@ -225,9 +225,26 @@ export default function PortalComercio() {
   }
   // Una novedad por semana; las extra las habilita administración (se cobran aparte).
   var semana = semanaClave();
-  var usadas = novs.filter(function (n) { return n.semana === semana && n.estado !== "rechazada"; }).length;
+  var repiteActiva = novs.some(function (n) { return n.repetir && n.estado === "aprobada" && n.activa !== false; });
+  // Una novedad que se repite cada semana ocupa la novedad semanal aunque se haya cargado antes.
+  var usadas = novs.filter(function (n) { return n.estado !== "rechazada" && (n.semana === semana || (n.repetir && n.estado === "aprobada" && n.activa !== false)); }).length;
   var extra = pub && pub.novedad_extra && pub.novedad_extra.sem === semana ? Number(pub.novedad_extra.n) || 0 : 0;
   var puedeNov = usadas < 1 + extra;
+  // Activa o desactiva la repetición semanal de una novedad ya publicada. Al desactivarla, sigue hasta que termine la semana en curso y se va.
+  function cambiarRepeticion(n, repetir) {
+    var o = { ...n }; delete o.id; delete o.comercio;
+    o.repetir = repetir;
+    if (!repetir) {
+      var ancla = new Date(n.aprobada_at || n.enviado_at || Date.now()).getTime(), sem = 7 * 864e5;
+      var fin = new Date(ancla + (Math.floor((Date.now() - ancla) / sem) + 1) * sem);
+      o.hasta = fin.getFullYear() + "-" + String(fin.getMonth() + 1).padStart(2, "0") + "-" + String(fin.getDate()).padStart(2, "0");
+    }
+    guardarFila(n.id, "grupo_novedad_comercio", o).then(function (ok) {
+      if (!ok) { setErrorNov("No se pudo guardar el cambio. Probá de nuevo."); return; }
+      setNovs(function (l) { return l.map(function (x) { return x.id === n.id ? { ...x, repetir: repetir, hasta: o.hasta } : x; }); });
+      setMsgNov(repetir ? "✓ Tu novedad se va a repetir cada semana." : "✓ Listo: tu novedad se muestra hasta el " + fechaCorta(o.hasta) + " y después se va.");
+    });
+  }
   function elegirFoto(e) {
     var file = e.target.files && e.target.files[0]; if (!file) return;
     setSubiendoFoto(true); setErrorNov("");
@@ -244,13 +261,13 @@ export default function PortalComercio() {
     if (hasta < hoyISO()) { setErrorNov("La fecha de fin ya pasó."); return; }
     setEnviandoNov(true);
     var ahora = new Date().toISOString(), nid = "comnov_" + id + "_" + Date.now();
-    var obj = { comercio_id: id, comercio_nombre: (pub && pub.nombre) || form.nombre || "", color: (pub && pub.color) || "", titulo: nov.titulo.trim(), texto: nov.texto.trim(), foto_url: nov.foto_url || "", hasta: hasta, estado: "pendiente", enviado_at: ahora, semana: semana, activa: true };
+    var obj = { comercio_id: id, comercio_nombre: (pub && pub.nombre) || form.nombre || "", color: (pub && pub.color) || "", titulo: nov.titulo.trim(), texto: nov.texto.trim(), foto_url: nov.foto_url || "", hasta: hasta, repetir: !!nov.repetir, extra: usadas >= 1, estado: "pendiente", enviado_at: ahora, semana: semana, activa: true };
     fetch(SURL + "/rest/v1/pautas", { method: "POST", headers: { ...SH, "Prefer": "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id: nid, ambito: "grupo_novedad_comercio", texto: JSON.stringify(obj), usuario: "", created_at: ahora, updated_at: ahora }) })
       .then(function (r) {
         setEnviandoNov(false);
         if (!r.ok) { setErrorNov("No se pudo enviar. Probá de nuevo."); return; }
         setNovs(function (l) { return [{ id: nid, comercio: true, ...obj }].concat(l); });
-        setNov({ titulo: "", texto: "", foto_url: "", hasta: "" });
+        setNov({ titulo: "", texto: "", foto_url: "", hasta: "", repetir: false });
         setMsgNov("✓ Enviada. Administración la revisa y, cuando la apruebe, la ven los socios.");
       }).catch(function () { setEnviandoNov(false); setErrorNov("No se pudo enviar. Revisá tu conexión."); });
   }
@@ -507,7 +524,7 @@ export default function PortalComercio() {
       <div style={{ height: 22 }} />
       <div style={tarj}>
         <div style={{ fontSize: 15, fontWeight: 800 }}>📣 Tu novedad para los socios</div>
-        <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Un plato nuevo, un evento, algo para contarle a la comunidad. Tenés <b style={{ color: "#F0EDE8" }}>1 novedad por semana</b>. Si querés publicar más, hablá con administración (tiene un costo aparte).</div>
+        <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Un plato nuevo, un evento, algo para contarle a la comunidad. Tenés <b style={{ color: "#F0EDE8" }}>1 novedad por semana</b>. Si querés publicar otra novedad en la misma semana, el costo es de <b style={{ color: "#E5C467" }}>$8.000 por 1 semana</b>.</div>
         {msgNov && <div style={{ marginTop: 8, fontSize: 13, color: "#9FE0AA", fontWeight: 700 }}>{msgNov}</div>}
         {puedeNov ? (
           <div>
@@ -521,13 +538,18 @@ export default function PortalComercio() {
               {subiendoFoto && <span style={{ fontSize: 12, color: "#D4A017" }}>subiendo…</span>}
               {nov.foto_url && !subiendoFoto && <img src={nov.foto_url} alt="foto" style={{ height: 44, borderRadius: 6 }} />}
             </div>
-            <label style={lbl}>Se muestra hasta (si lo dejás vacío, 7 días)</label>
-            <input type="date" value={nov.hasta} onChange={function (e) { var v = e.target.value; setNov(function (n) { return { ...n, hasta: v }; }); }} style={inp} />
+            <div onClick={function () { setNov(function (n) { return { ...n, repetir: !n.repetir }; }); }} style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0 6px", padding: "11px 12px", borderRadius: 10, border: "1px solid " + (nov.repetir ? "#D4A017" : "#2A2A2A"), background: nov.repetir ? "#2A1D05" : "#111", cursor: "pointer" }}>
+              <span style={{ width: 22, height: 22, borderRadius: 6, border: "2px solid " + (nov.repetir ? "#D4A017" : "#555"), background: nov.repetir ? "#D4A017" : "none", color: "#1A1200", fontWeight: 900, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{nov.repetir ? "✓" : ""}</span>
+              <span style={{ fontSize: 13.5, fontWeight: 800 }}>🔁 Repetir novedad semanal<span style={{ display: "block", fontSize: 11.5, fontWeight: 400, color: "#9A9A9A", marginTop: 2 }}>{nov.repetir ? "Se repite sola cada semana hasta que la desactives." : "Si no la activás, la novedad se va cuando pasa la semana."}</span></span>
+            </div>
+            {!nov.repetir && <div><label style={lbl}>Se muestra hasta (si lo dejás vacío, 7 días)</label>
+            <input type="date" value={nov.hasta} onChange={function (e) { var v = e.target.value; setNov(function (n) { return { ...n, hasta: v }; }); }} style={inp} /></div>}
             {errorNov && <div style={{ fontSize: 13, color: "#F0A090", marginBottom: 8 }}>{errorNov}</div>}
             <button onClick={enviarNov} disabled={enviandoNov || subiendoFoto} style={{ width: "100%", padding: "12px", borderRadius: 10, border: "none", background: enviandoNov || subiendoFoto ? "#2A2A2A" : "#8B6A1A", color: "#fff", fontFamily: "inherit", fontSize: 14.5, fontWeight: 800, cursor: "pointer" }}>{enviandoNov ? "Enviando…" : "Enviar novedad para revisión"}</button>
           </div>
         ) : (
-          <div style={{ marginTop: 10, background: "#16120A", border: "1px solid #D4A01755", borderRadius: 10, padding: "10px 12px", fontSize: 13, color: "#E5C467", lineHeight: 1.45 }}>Ya mandaste tu novedad de esta semana. La próxima podés cargarla desde el lunes. Si necesitás publicar otra antes, hablá con administración.</div>
+          <div style={{ marginTop: 10, background: "#16120A", border: "1px solid #D4A01755", borderRadius: 10, padding: "10px 12px", fontSize: 13, color: "#E5C467", lineHeight: 1.45 }}>{repiteActiva ? "Tu novedad se repite cada semana, así que ya ocupa tu novedad semanal. Para cargar una distinta, desactivá la repetición abajo (la actual se va cuando pasa la semana) y cargá la nueva desde la semana que viene." : "Ya mandaste tu novedad de esta semana. La próxima podés cargarla desde el lunes."}
+            <div style={{ marginTop: 8, padding: "9px 11px", borderRadius: 8, background: "#241A06", border: "1px solid #D4A017", color: "#F5D98A", fontWeight: 700 }}>💲 ¿Querés publicar otra novedad en la misma semana? Cuesta <b>$8.000</b> y dura <b>1 semana</b>.{wspAdm && <a href={linkWsp(wspAdm, "Hola! Quiero publicar otra novedad esta semana en la Comunidad PA Gastronómica (8.000 pesos, 1 semana). Mi comercio: " + ((pub && pub.nombre) || ""))} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 6, color: "#25D366", fontWeight: 800, textDecoration: "none" }}>💬 Pedirlo por WhatsApp →</a>}</div></div>
         )}
         {novs.length > 0 && (
           <div style={{ marginTop: 12 }}>
@@ -535,7 +557,8 @@ export default function PortalComercio() {
             {novs.slice(0, 5).map(function (n) { return (
               <div key={n.id} style={{ borderTop: "1px solid #1A1A1A", padding: "7px 0", fontSize: 13 }}>
                 <b>{n.titulo}</b>
-                <div style={{ fontSize: 11.5, color: n.estado === "aprobada" ? "#8FD19A" : n.estado === "rechazada" ? "#E0714A" : "#E5C467" }}>{n.estado === "aprobada" ? "✓ Publicada" + (n.hasta ? " hasta el " + fechaCorta(n.hasta) : "") : n.estado === "rechazada" ? "✕ No se aprobó" + (n.motivo ? ": " + n.motivo : "") : "📝 En revisión"}</div>
+                <div style={{ fontSize: 11.5, color: n.estado === "aprobada" ? "#8FD19A" : n.estado === "rechazada" ? "#E0714A" : "#E5C467" }}>{n.estado === "aprobada" ? "✓ Publicada" + (n.repetir ? " · 🔁 se repite cada semana" : (n.hasta ? " hasta el " + fechaCorta(n.hasta) : "")) : n.estado === "rechazada" ? "✕ No se aprobó" + (n.motivo ? ": " + n.motivo : "") : "📝 En revisión"}</div>
+                {n.estado === "aprobada" && n.activa !== false && <button onClick={function () { cambiarRepeticion(n, !n.repetir); }} style={{ marginTop: 5, padding: "6px 11px", borderRadius: 8, border: "1px solid " + (n.repetir ? "#D4A017" : "#3A3A3A"), background: n.repetir ? "#2A1D05" : "none", color: n.repetir ? "#F5C542" : "#C8C8C8", fontFamily: "inherit", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>{n.repetir ? "🔁 Se repite cada semana · tocá para dejar de repetir" : "🔁 Repetir novedad semanal"}</button>}
               </div>); })}
           </div>
         )}

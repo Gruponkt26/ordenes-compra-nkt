@@ -558,7 +558,7 @@ function FranjaComercios(props) {
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ margin: "0 4px 8px" }}>
-        <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8" }}>🤝 Comercios amigos</div>
+        <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8" }}>🤝 Comercios que son parte</div>
         <div style={{ fontSize: 11.5, color: "#8C8C8C", marginTop: 1 }}>Mostrá tu cupón y disfrutá sus beneficios{lista.length > 1 ? " · deslizá →" : ""}</div>
       </div>
       <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6, WebkitOverflowScrolling: "touch" }}>
@@ -1535,7 +1535,7 @@ function cuponComoImagen(c) {
       x.fillStyle = "#C8C8C8"; x.font = "32px sans-serif";
       x.fillText("Válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR"), 450, 810);
       x.fillText("Se usa una sola vez", 450, 860);
-      x.fillStyle = "#8FD19A"; x.font = "bold 34px sans-serif"; x.fillText("Válido en cualquiera de los 3 locales", 450, 925);
+      x.fillStyle = "#8FD19A"; x.font = "bold 34px sans-serif"; x.fillText("Válido en todos los comercios de la comunidad", 450, 925);
       x.fillStyle = "#C8C8C8"; x.font = "30px sans-serif"; x.fillText("El Bodegón · Kusama · Colantonio's", 450, 970);
       x.fillStyle = "#8C8C8C"; x.font = "26px sans-serif"; x.fillText("Mostralo en caja · PA Gastronómica", 450, 1025);
       cv.toBlob(function (b) { res(b); }, "image/png");
@@ -1581,7 +1581,7 @@ function ValoresPorLocal(props) {
             {LOCALES_GRUPO.map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefPara(cfgT, l.id), pct: pctPara(cfgT, l.id) }); })}
             {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c) }); })}
           </div>
-          {proms.length > 0 && <div style={{ fontSize: 11, color: "#C8B27A", marginTop: 8 }}>Los comercios amigos dan su beneficio mostrando tu cupón.</div>}
+          {proms.length > 0 && <div style={{ fontSize: 11, color: "#C8B27A", marginTop: 8 }}>Cada comercio da su beneficio mostrando tu cupón.</div>}
         </div>
   );
 }
@@ -1604,10 +1604,10 @@ export function TarjetaCupon(props) {
     <div style={{ background: "#0F1A10", border: "2px dashed " + col, borderRadius: 14, padding: "14px", marginTop: 14, textAlign: "center" }}>
       <div style={{ fontSize: 11, color: "#9A9A9A", textTransform: "uppercase", letterSpacing: 1.5 }}>Tu cupón{c.prueba ? " · 🧪 PRUEBA" : ""}</div>
       {(usado || c.pctFijo) && <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 800, color: col, margin: "4px 0" }}>{grande}</div>}
-      {est === "activo" && c.pctFijo && <div style={{ fontSize: 12, color: "#8FD19A", marginBottom: 6 }}>Descuento especial: {c.pctFijo}% en los 3 locales</div>}
+      {est === "activo" && c.pctFijo && <div style={{ fontSize: 12, color: "#8FD19A", marginBottom: 6 }}>Descuento especial: {c.pctFijo}% en todos los comercios</div>}
       <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 3, color: "#F0EDE8", margin: "6px 0 2px" }}>{c.codigo}</div>
       <div style={{ fontSize: 12, color: "#B8B8B8", lineHeight: 1.6, marginTop: 8 }}>
-        {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de los lugares de la comunidad:</b> los 3 locales (El Bodegón, Kusama y Colantonio's) y los comercios amigos. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
+        {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de los lugares de la comunidad:</b> todos los comercios que son parte. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
         {est === "usado" && <span>✅ Este cupón ya fue usado.</span>}
         {est === "vencido" && <span>⌛ Este cupón venció el {new Date(c.vence).toLocaleDateString("es-AR")}.</span>}
       </div>
@@ -1838,7 +1838,7 @@ export function GrupoNkt() {
             <span style={{ fontFamily: "'Playfair Display',serif", fontSize: 24, fontWeight: 800, color: "#F5C542", letterSpacing: 0.5 }}>Novedades</span>
             <span style={{ background: "#C1440E", color: "#fff", borderRadius: 12, fontSize: 12, fontWeight: 800, padding: "2px 9px", animation: "nktPulso 1.6s ease-in-out infinite" }}>{novedades.length}</span>
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: "#C8B27A", marginBottom: 8 }}>Promos, platos nuevos y beneficios de los locales y los comercios amigos</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: "#C8B27A", marginBottom: 8 }}>Promos, platos nuevos y beneficios de los comercios que son parte</div>
           {novedades.map(function (n, i) {
             var l = LOCALES_GRUPO.find(function (x) { return x.id === n.local; });
             var nuevo = (n.creado || n.enviado_at) && (Date.now() - new Date(n.creado || n.enviado_at).getTime()) < 7 * 86400000;
@@ -1849,7 +1849,7 @@ export function GrupoNkt() {
                   <span style={{ fontSize: 17, fontWeight: 800, color: "#FFF3D0", lineHeight: 1.25 }}>{n.titulo}</span>
                   {nuevo && <span style={{ background: "#3A7D44", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 800, padding: "2px 6px", letterSpacing: 1 }}>NUEVO</span>}
                 </div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: n.comercio ? "#8FD1E6" : (l ? l.color : "#C8B27A"), margin: "3px 0 6px" }}>{n.comercio ? "🤝 " + (n.comercio_nombre || "Comercio amigo") : (l ? "📍 Solo en " + l.nombre : "📍 En los 3 locales")}{n.hasta ? " · válido hasta el " + n.hasta.split("-").reverse().join("/") : ""}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: n.comercio ? "#8FD1E6" : (l ? l.color : "#C8B27A"), margin: "3px 0 6px" }}>{n.comercio ? "🤝 " + (n.comercio_nombre || "Comercio que es parte") : (l ? "📍 Solo en " + l.nombre : "📍 En El Bodegón, Kusama y Colantonio's")}{n.hasta ? " · válido hasta el " + n.hasta.split("-").reverse().join("/") : ""}</div>
                 <div style={{ fontSize: 14, color: "#F0EDE8", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{n.texto}</div>
                 <MediaNovedad n={n} />
               </div>
@@ -1868,7 +1868,7 @@ export function GrupoNkt() {
         <span style={{ fontFamily: "'Inter',sans-serif", fontSize: 12, fontWeight: 700, color: "#8CC9E0", whiteSpace: "nowrap" }}>{verInstructivo ? "▾ cerrar" : "▸ ver cómo"}</span>
       </button>
       {verInstructivo && [
-        ["1", "Mostrá tu código", "Elegí cualquiera de los 3 locales y mostrale tu código (por ejemplo NKT-4K7P) al cajero. Podés guardar el cupón en tu celular para tenerlo sin internet."],
+        ["1", "Mostrá tu código", "Elegí cualquiera de los comercios que son parte y mostrale tu código (por ejemplo NKT-4K7P) al cajero. Podés guardar el cupón en tu celular para tenerlo sin internet."],
         ["2", "También sentado en la mesa", "Si estás sentado en la mesa del local, también podés usarlo. Pedí que lo canjeen antes de pagar la cuenta. Ojo: se puede usar un solo cupón por mesa."],
         ["3", "Pedí que lo canjeen antes de pagar", "El cajero lo busca y te aplica lo que corresponde en ese local: puede ser un descuento o un beneficio especial. Mirá arriba lo que vale hoy en cada uno."],
         ["4", "Se usa una sola vez", "Cuando lo canjean, listo: ese cupón ya no se puede volver a usar."],
@@ -2892,7 +2892,7 @@ export function PanelComunidad() {
             {lista.slice(0, 100).map(function (c) {
               var e = estadoCupon(c), col = e === "activo" ? "#4C9A5A" : e === "usado" ? "#8C8C8C" : "#E0714A";
               var primer = String(c.nombre || "").split(" ")[0];
-              var txt = "Hola " + primer + "! Te recordamos que tenés un cupón de la Comunidad PA Gastronómica de " + fraseDescuento(cfg) + " (" + c.codigo + "), válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR") + " en cualquiera de nuestros locales. Tu portal con novedades, delivery y reservas: " + urlGrupo() + " ¡Te esperamos!";
+              var txt = "Hola " + primer + "! Te recordamos que tenés un cupón de la Comunidad PA Gastronómica de " + fraseDescuento(cfg) + " (" + c.codigo + "), válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR") + " en cualquiera de los comercios que son parte. Tu portal con novedades, delivery y reservas: " + urlGrupo() + " ¡Te esperamos!";
               return (
                 <div key={c.codigo} style={{ padding: "7px 0", borderTop: "1px solid #161616", fontSize: 12.5 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -2991,7 +2991,7 @@ export function PanelComunidad() {
                     {m.cupon && (function () {
                       var cp = cupones.find(function (x) { return x.codigo === m.cupon; });
                       var est = cp ? estadoCupon(cp) : "";
-                      var txt = "Hola " + m.nombre + "! Este es tu cupón de la Comunidad PA Gastronómica: " + m.cupon + (cp ? " (" + fraseDescuento(cfg) + ", válido hasta el " + new Date(cp.vence).toLocaleDateString("es-AR") + "). Es válido en cualquiera de los 3 locales (El Bodegón, Kusama y Colantonio's): mostralo en caja. Entrá a tu portal con novedades, delivery y reservas: " + urlGrupo() : ".");
+                      var txt = "Hola " + m.nombre + "! Este es tu cupón de la Comunidad PA Gastronómica: " + m.cupon + (cp ? " (" + fraseDescuento(cfg) + ", válido hasta el " + new Date(cp.vence).toLocaleDateString("es-AR") + "). Es válido en cualquiera de los comercios que son parte de la comunidad: mostralo en caja. Entrá a tu portal con novedades, delivery y reservas: " + urlGrupo() : ".");
                       var rc = resumenCup(m.wsp);
                       return <div style={{ fontSize: 11, color: "#C8C8C8", marginTop: 2 }}>🎟️ {m.cupon}{est ? " · " + (est === "activo" ? "vigente" : est === "usado" ? "usado" : "vencido") : ""} · <b style={{ color: "#D4A017" }}>{rc.total} {rc.total === 1 ? "cupón" : "cupones"} · {rc.usados} canjeado{rc.usados === 1 ? "" : "s"} · {rc.vencidos} vencido{rc.vencidos === 1 ? "" : "s"}</b> <a href={linkWsp(m.wsp, txt)} target="_blank" rel="noreferrer" style={{ color: "#4C9A5A", textDecoration: "none", marginLeft: 6 }}>💬 Enviarle su cupón</a></div>;
                     })()}

@@ -1576,6 +1576,7 @@ function ValoresPorLocal(props) {
   return (
     <div style={{ margin: "10px 0 12px", padding: "11px 8px 10px", textAlign: "center", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#0F1A10)", boxShadow: "0 0 16px rgba(245,197,66,0.25)" }}>
           <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F5C542", marginBottom: 9, lineHeight: 1.3, textAlign: "center" }}>{props.titulo || "👇 Lo que vale tu cupón hoy según el lugar donde lo uses"}</div>
+          {props.sub && <div style={{ fontSize: 12, color: "#E8D9A8", margin: "-5px 0 9px" }}>{props.sub}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
             {LOCALES_GRUPO.map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefPara(cfgT, l.id), pct: pctPara(cfgT, l.id) }); })}
             {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c) }); })}
@@ -1597,14 +1598,14 @@ export function TarjetaCupon(props) {
   var maxP = vals.length ? Math.max.apply(null, vals.map(function (x) { return x.p; })) : 0;
   var hayBen = vals.some(function (x) { return x.b; }), todosBen = vals.length > 0 && vals.every(function (x) { return x.b; });
   var grande = usado ? (c.beneficio || c.pct + "% OFF") : (c.pctFijo ? c.pctFijo + "% OFF" : (cfgT ? (hayPromoCom ? "Descuentos y beneficios" : hayBen ? (todosBen ? "🎁 Beneficios por local" : "Descuentos y beneficios") : (mismoValor(cfgT) ? maxP + "% OFF" : "Hasta " + maxP + "% OFF")) : "…"));
+  var enBeneficios = est === "activo" && !c.pctFijo && cfgT;
   return (
+    <div>
     <div style={{ background: "#0F1A10", border: "2px dashed " + col, borderRadius: 14, padding: "14px", marginTop: 14, textAlign: "center" }}>
-      <div style={{ fontSize: 11, color: "#9A9A9A", textTransform: "uppercase", letterSpacing: 1.5 }}>Tu cupón de descuento{c.prueba ? " · 🧪 PRUEBA" : ""}</div>
-      <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 800, color: col, margin: "4px 0" }}>{grande}</div>
-      {est === "activo" && (c.pctFijo ? (
-        <div style={{ fontSize: 12, color: "#8FD19A", marginBottom: 6 }}>Descuento especial: {c.pctFijo}% en los 3 locales</div>
-      ) : cfgT && <ValoresPorLocal cfg={cfgT} comercios={comsT} />)}
-      <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 3, color: "#F0EDE8" }}>{c.codigo}</div>
+      <div style={{ fontSize: 11, color: "#9A9A9A", textTransform: "uppercase", letterSpacing: 1.5 }}>Tu cupón{c.prueba ? " · 🧪 PRUEBA" : ""}</div>
+      {(usado || c.pctFijo) && <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 800, color: col, margin: "4px 0" }}>{grande}</div>}
+      {est === "activo" && c.pctFijo && <div style={{ fontSize: 12, color: "#8FD19A", marginBottom: 6 }}>Descuento especial: {c.pctFijo}% en los 3 locales</div>}
+      <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 3, color: "#F0EDE8", margin: "6px 0 2px" }}>{c.codigo}</div>
       <div style={{ fontSize: 12, color: "#B8B8B8", lineHeight: 1.6, marginTop: 8 }}>
         {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de los lugares de la comunidad:</b> los 3 locales (El Bodegón, Kusama y Colantonio's) y los comercios amigos. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
         {est === "usado" && <span>✅ Este cupón ya fue usado.</span>}
@@ -1616,7 +1617,21 @@ export function TarjetaCupon(props) {
         </div>
       )}
     </div>
+    {enBeneficios && !props.sinBeneficios && <CajaBeneficios cfg={cfgT} comercios={comsT} />}
+    </div>
   );
+}
+// Descuentos y beneficios de todos los lugares de la comunidad (locales y comercios amigos), en su propia caja, aparte del cupón.
+export function CajaBeneficios(props) {
+  var [cfgL, setCfgL] = useState(props.cfg || null);
+  var [comsL, setComsL] = useState(props.comercios || null);
+  useEffect(function () {
+    if (!props.cfg) cargarConfigGrupo().then(setCfgL);
+    if (!props.comercios) cargarComercios(true).then(setComsL);
+  }, []);
+  var cfgB = props.cfg || cfgL, comsB = props.comercios || comsL || [];
+  if (!cfgB) return null;
+  return <ValoresPorLocal cfg={cfgB} comercios={comsB} titulo="🎟️ Descuentos y beneficios" sub="Lo que vale tu cupón hoy según el lugar donde lo uses" />;
 }
 
 // ─── PÁGINA PÚBLICA ──────────────────────────────────────────────────────────
@@ -1798,7 +1813,7 @@ export function GrupoNkt() {
         return (
           <div style={{ background: "#0F1A10", border: "1px solid #3A7D4466", borderRadius: 16, padding: "14px", marginBottom: 14 }}>
             <div style={{ fontSize: 11.5, color: "#D4A017", fontWeight: 800, textTransform: "uppercase", letterSpacing: 1.5, textAlign: "center" }}>Mi cupón</div>
-            <TarjetaCupon cupon={cupon} comercios={comercios} />
+            <TarjetaCupon cupon={cupon} comercios={comercios} sinBeneficios />
             {historial.length > 0 && <div style={{ textAlign: "center", fontSize: 12.5, color: "#C8C8C8", marginTop: 12 }}>🎟️ Llevás <b>{usados.length}</b> {usados.length === 1 ? "cupón" : "cupones"} canjeado{usados.length === 1 ? "" : "s"}</div>}
             {usados.length > 0 && (
               <details style={{ marginTop: 8, fontSize: 12, color: "#9A9A9A" }}>
@@ -2021,6 +2036,7 @@ export function GrupoNkt() {
           {/* Regalo de bienvenida: solo recién sumado (en esta visita), con los tickets encendidos. Siempre 1 ticket, una vez por WhatsApp. */}
           {hecho === "ok" && cfg.ticketsActivo && cupon && !bienvenidaCerrada && <JuegoTickets key={"bv" + cupon.wsp} wsp={cupon.wsp} localId="" prueba={modoPrueba || !!cupon.prueba} bienvenida onListo={function () { setBienvenidaCerrada(true); }} />}
           {bCupon}
+          {cupon && cfgListo && estadoCupon(cupon) === "activo" && !cupon.pctFijo && <CajaBeneficios cfg={cfg} comercios={comercios} />}
           {cfg.ticketsActivo && cupon && <TarjetaTickets wsp={cupon.wsp} grupo={cfg.ticketsGrupo !== false} amigos={cfg.ticketsAmigos !== false} />}
           {cupon && <TarjetaOpinar historial={historial} conJuego={!!cfg.ticketsActivo} prueba={modoPrueba || !!cupon.prueba} />}
           {bNovedades}

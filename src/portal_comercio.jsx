@@ -107,7 +107,7 @@ export default function PortalComercio() {
   }
   function bajarPlaca(formato) {
     setHaciendoPlaca(formato); setMsgPlaca("");
-    descargarPlaca(pub, formato).then(function () { setHaciendoPlaca(""); setMsgPlaca("✓ Listo, se bajó la imagen."); setTimeout(function () { setMsgPlaca(""); }, 5000); },
+    descargarPlaca(pub, formato, id).then(function () { setHaciendoPlaca(""); setMsgPlaca("✓ Listo, se bajó la imagen."); setTimeout(function () { setMsgPlaca(""); }, 5000); },
       function () { setHaciendoPlaca(""); setMsgPlaca("No se pudo armar la imagen. Probá de nuevo."); });
   }
   var [opiniones, setOpiniones] = useState([]);                // las opiniones de los socios sobre este comercio

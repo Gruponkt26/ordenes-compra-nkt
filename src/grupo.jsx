@@ -536,34 +536,6 @@ export function TarjetaComercio(props) {
     </div>
   );
 }
-// Todos los beneficios de la comunidad en una sola lista: lo que da el cupón en cada local y la promo vigente de cada comercio amigo.
-function BeneficiosJuntos(props) {
-  var cfg = props.cfg, comercios = props.comercios || [];
-  var filas = LOCALES_GRUPO.map(function (l) {
-    var b = benefPara(cfg, l.id);
-    return { id: l.id, nombre: l.nombre, color: l.color, texto: b || (pctPara(cfg, l.id) + "% de descuento"), extra: "Con tu cupón" };
-  }).concat(comercios.filter(function (c) { return promoVigente(c); }).map(function (c) {
-    return { id: c.id, nombre: c.nombre, color: c.color || "#1A6B8A", texto: promoVigente(c), extra: [c.promo_hasta ? "hasta el " + fechaCorta(c.promo_hasta) : "", c.promo_cond || ""].filter(Boolean).join(" · ") };
-  }));
-  return (
-    <div style={{ background: "#111", border: "1px solid #2A2A2A", borderRadius: 16, padding: "13px 12px", marginBottom: 14 }}>
-      <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8", marginBottom: 2 }}>🎟️ Todos los beneficios</div>
-      <div style={{ fontSize: 11.5, color: "#8C8C8C", marginBottom: 8 }}>Lo que te da tu cupón hoy en cada lugar de la comunidad.</div>
-      {filas.map(function (f) {
-        return (
-          <div key={f.id} style={{ borderTop: "1px solid #1E1E1E", padding: "8px 0", display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <span style={{ width: 4, alignSelf: "stretch", borderRadius: 2, background: f.color, flexShrink: 0 }} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: f.color, filter: "brightness(1.3)" }}>{f.nombre}</div>
-              <div style={{ fontSize: 14, color: "#F0EDE8", fontWeight: 700, lineHeight: 1.35 }}>🎁 {f.texto}</div>
-              {f.extra && <div style={{ fontSize: 11.5, color: "#9A9A9A", marginTop: 1 }}>{f.extra}</div>}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 // Franja de comercios amigos, justo debajo del cupón: se desliza de costado y, al tocar uno, se abre su tarjeta completa.
 // Invitación a los comercios: bloque destacado + consulta por WhatsApp. Lo ven todos (socios y quien todavía no se unió).
 function CtaComercio(props) {
@@ -1585,25 +1557,30 @@ async function guardarCuponImagen(c) {
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Cupon_GrupoNkt_" + c.codigo + ".png"; a.click();
 }
 
-// El recuadro con lo que vale el cupón en cada local (descuento o beneficio especial), siempre al día con la configuración.
+// El recuadro con lo que vale el cupón en cada lugar de la comunidad (descuento o beneficio especial), siempre al día con la configuración:
+// los 3 locales y, en la misma caja, los comercios amigos que tienen una promo vigente.
 function ValoresPorLocal(props) {
   var cfgT = props.cfg;
+  var proms = (props.comercios || []).filter(function (c) { return promoVigente(c); });
+  var Tarjeta = function (t) {
+    return <div key={t.id} style={{ border: "2px solid " + t.color, borderRadius: 12, padding: "9px 3px 8px", background: "rgba(0,0,0,0.45)", minWidth: 0 }}>
+      <div style={{ fontSize: 12, color: t.color, fontWeight: 800, lineHeight: 1.2, filter: "brightness(1.35)", padding: "0 2px", overflowWrap: "break-word" }}>{t.nombre}</div>
+      {t.benef ? (
+        <div><div style={{ fontSize: 22, lineHeight: 1.2 }}>🎁</div><div style={{ fontSize: String(t.benef).length > 14 ? 12.5 : 14, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.25, padding: "0 3px", overflowWrap: "break-word" }}>{t.benef}</div></div>
+      ) : (
+        <div><div style={{ fontSize: 30, fontWeight: 800, color: "#FFFFFF", fontFamily: "'Playfair Display',serif", lineHeight: 1.15, marginTop: 2 }}>{t.pct}%</div>
+        <div style={{ fontSize: 10, color: "#C8C8C8", letterSpacing: 1 }}>DE DESCUENTO</div></div>
+      )}
+    </div>;
+  };
   return (
     <div style={{ margin: "10px 0 12px", padding: "11px 8px 10px", textAlign: "center", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#0F1A10)", boxShadow: "0 0 16px rgba(245,197,66,0.25)" }}>
-          <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F5C542", marginBottom: 9, lineHeight: 1.3, textAlign: "center" }}>{props.titulo || "👇 Lo que vale tu cupón hoy según el local donde lo uses"}</div>
-          <div style={{ display: "flex", gap: 7 }}>
-            {LOCALES_GRUPO.map(function (l) {
-              return <div key={l.id} style={{ flex: 1, border: "2px solid " + l.color, borderRadius: 12, padding: "9px 3px 8px", background: "rgba(0,0,0,0.45)" }}>
-                <div style={{ fontSize: 12, color: l.color, fontWeight: 800, lineHeight: 1.2, filter: "brightness(1.35)" }}>{l.nombre}</div>
-                {benefPara(cfgT, l.id) ? (
-                  <div><div style={{ fontSize: 22, lineHeight: 1.2 }}>🎁</div><div style={{ fontSize: 14.5, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.25, padding: "0 2px" }}>{benefPara(cfgT, l.id)}</div></div>
-                ) : (
-                  <div><div style={{ fontSize: 30, fontWeight: 800, color: "#FFFFFF", fontFamily: "'Playfair Display',serif", lineHeight: 1.15, marginTop: 2 }}>{pctPara(cfgT, l.id)}%</div>
-                  <div style={{ fontSize: 10, color: "#C8C8C8", letterSpacing: 1 }}>DE DESCUENTO</div></div>
-                )}
-              </div>;
-            })}
+          <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F5C542", marginBottom: 9, lineHeight: 1.3, textAlign: "center" }}>{props.titulo || "👇 Lo que vale tu cupón hoy según el lugar donde lo uses"}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
+            {LOCALES_GRUPO.map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefPara(cfgT, l.id), pct: pctPara(cfgT, l.id) }); })}
+            {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c) }); })}
           </div>
+          {proms.length > 0 && <div style={{ fontSize: 11, color: "#C8B27A", marginTop: 8 }}>Los comercios amigos dan su beneficio mostrando tu cupón.</div>}
         </div>
   );
 }
@@ -1612,22 +1589,24 @@ export function TarjetaCupon(props) {
   var c = props.cupon, est = estadoCupon(c);
   var col = est === "activo" ? "#4C9A5A" : "#8C8C8C";
   var [cfgT, setCfgT] = useState(null);
-  useEffect(function () { cargarConfigGrupo().then(setCfgT); }, []);
+  var [comsT, setComsT] = useState(props.comercios || []);
+  useEffect(function () { cargarConfigGrupo().then(setCfgT); if (!props.comercios) cargarComercios(true).then(setComsT); }, []);
+  var hayPromoCom = comsT.some(function (x) { return promoVigente(x); });
   // El descuento depende del local donde se canjea: si es el mismo en los 3 se muestra uno solo; si no, el más alto y el detalle abajo.
   var usado = est === "usado", vals = cfgT ? valoresPorLocal(cfgT) : [];
   var maxP = vals.length ? Math.max.apply(null, vals.map(function (x) { return x.p; })) : 0;
   var hayBen = vals.some(function (x) { return x.b; }), todosBen = vals.length > 0 && vals.every(function (x) { return x.b; });
-  var grande = usado ? (c.beneficio || c.pct + "% OFF") : (c.pctFijo ? c.pctFijo + "% OFF" : (cfgT ? (hayBen ? (todosBen ? "🎁 Beneficios por local" : "Descuentos y beneficios") : (mismoValor(cfgT) ? maxP + "% OFF" : "Hasta " + maxP + "% OFF")) : "…"));
+  var grande = usado ? (c.beneficio || c.pct + "% OFF") : (c.pctFijo ? c.pctFijo + "% OFF" : (cfgT ? (hayPromoCom ? "Descuentos y beneficios" : hayBen ? (todosBen ? "🎁 Beneficios por local" : "Descuentos y beneficios") : (mismoValor(cfgT) ? maxP + "% OFF" : "Hasta " + maxP + "% OFF")) : "…"));
   return (
     <div style={{ background: "#0F1A10", border: "2px dashed " + col, borderRadius: 14, padding: "14px", marginTop: 14, textAlign: "center" }}>
       <div style={{ fontSize: 11, color: "#9A9A9A", textTransform: "uppercase", letterSpacing: 1.5 }}>Tu cupón de descuento{c.prueba ? " · 🧪 PRUEBA" : ""}</div>
       <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 800, color: col, margin: "4px 0" }}>{grande}</div>
       {est === "activo" && (c.pctFijo ? (
         <div style={{ fontSize: 12, color: "#8FD19A", marginBottom: 6 }}>Descuento especial: {c.pctFijo}% en los 3 locales</div>
-      ) : cfgT && <ValoresPorLocal cfg={cfgT} />)}
+      ) : cfgT && <ValoresPorLocal cfg={cfgT} comercios={comsT} />)}
       <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 3, color: "#F0EDE8" }}>{c.codigo}</div>
       <div style={{ fontSize: 12, color: "#B8B8B8", lineHeight: 1.6, marginTop: 8 }}>
-        {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de nuestros 3 locales:</b> El Bodegón, Kusama y Colantonio's. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
+        {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de los lugares de la comunidad:</b> los 3 locales (El Bodegón, Kusama y Colantonio's) y los comercios amigos. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
         {est === "usado" && <span>✅ Este cupón ya fue usado.</span>}
         {est === "vencido" && <span>⌛ Este cupón venció el {new Date(c.vence).toLocaleDateString("es-AR")}.</span>}
       </div>
@@ -1819,7 +1798,7 @@ export function GrupoNkt() {
         return (
           <div style={{ background: "#0F1A10", border: "1px solid #3A7D4466", borderRadius: 16, padding: "14px", marginBottom: 14 }}>
             <div style={{ fontSize: 11.5, color: "#D4A017", fontWeight: 800, textTransform: "uppercase", letterSpacing: 1.5, textAlign: "center" }}>Mi cupón</div>
-            <TarjetaCupon cupon={cupon} />
+            <TarjetaCupon cupon={cupon} comercios={comercios} />
             {historial.length > 0 && <div style={{ textAlign: "center", fontSize: 12.5, color: "#C8C8C8", marginTop: 12 }}>🎟️ Llevás <b>{usados.length}</b> {usados.length === 1 ? "cupón" : "cupones"} canjeado{usados.length === 1 ? "" : "s"}</div>}
             {usados.length > 0 && (
               <details style={{ marginTop: 8, fontSize: 12, color: "#9A9A9A" }}>
@@ -1865,7 +1844,7 @@ export function GrupoNkt() {
         </div>
       );
   // Lo que dan los cupones hoy en cada local: lo ve quien todavía no es parte, para que sepa qué se pierde.
-  var bValores = cfgListo && <div style={{ marginBottom: 14 }}><ValoresPorLocal cfg={cfg} titulo="🎟️ Lo que te dan los cupones de la comunidad hoy, según el local donde los uses" /></div>;
+  var bValores = cfgListo && <div style={{ marginBottom: 14 }}><ValoresPorLocal cfg={cfg} comercios={comercios} titulo="🎟️ Lo que te dan los cupones de la comunidad hoy, según el lugar donde los uses" /></div>;
   // Instructivo rápido para el miembro: cómo se usa el cupón.
   var bInstructivo = (
     <div style={{ background: "#0F1620", border: "1px solid #1A6B8A88", borderRadius: 16, padding: "14px", marginBottom: 14 }}>
@@ -2051,7 +2030,6 @@ export function GrupoNkt() {
             <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3, lineHeight: 1.4 }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
           </div>
           {bLocales}
-          <BeneficiosJuntos cfg={cfg} comercios={comercios} />
           <CtaComercio wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#9A9A9A", margin: "18px 4px 8px" }}>Ayuda</div>
           {cupon && bInstructivo}

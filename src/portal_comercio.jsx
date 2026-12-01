@@ -114,7 +114,7 @@ export default function PortalComercio() {
   var [canjes, setCanjes] = useState([]);                     // los canjes de este comercio
 
   useEffect(function () {
-    document.title = "Portal de comercios · Comunidad Grupo Nkt";
+    document.title = "Portal de comercios · Comunidad PA Gastronómica";
     cargarConfigGrupo().then(function (cfg) { setWspAdm((cfg && cfg.wspAdmin) || ((cfg && cfg.locales && cfg.locales.l1) || {}).wsp || ""); });
     if (modoAlta) {
       (async function () {
@@ -265,8 +265,8 @@ export default function PortalComercio() {
     <div style={fondo}><div style={{ ...caja, textAlign: "center", paddingTop: 70 }}>
       <div style={{ fontSize: 40 }}>🔒</div>
       <div style={{ fontSize: 18, fontWeight: 800, margin: "10px 0 6px" }}>Este link no es válido</div>
-      <div style={{ fontSize: 14, color: "#9A9A9A", lineHeight: 1.5 }}>Puede estar mal copiado o haberse reemplazado por uno nuevo. Pedile a administración de Grupo Nkt que te mande tu link de nuevo.</div>
-      {wspAdm && <a href={linkWsp(wspAdm, "Hola! Me llegó un link de la comunidad de Grupo Nkt pero no me funciona. ¿Me lo pueden mandar de nuevo?")} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 16, padding: "12px", borderRadius: 10, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>💬 Comunicarme con administración</a>}
+      <div style={{ fontSize: 14, color: "#9A9A9A", lineHeight: 1.5 }}>Puede estar mal copiado o haberse reemplazado por uno nuevo. Pedile a administración de la comunidad que te mande tu link de nuevo.</div>
+      {wspAdm && <a href={linkWsp(wspAdm, "Hola! Me llegó un link de la Comunidad PA Gastronómica pero no me funciona. ¿Me lo pueden mandar de nuevo?")} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 16, padding: "12px", borderRadius: 10, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>💬 Comunicarme con administración</a>}
     </div></div>
   );
 
@@ -275,13 +275,13 @@ export default function PortalComercio() {
   return (
     <div style={fondo}><div style={caja}>
       <div style={{ textAlign: "center", marginBottom: 14 }}>
-        <div style={{ fontSize: 11, letterSpacing: 2, color: "#8C8C8C", textTransform: "uppercase" }}>{modoAlta ? "Portal de comercios · Comunidad Grupo Nkt" : "Comunidad Grupo Nkt · tus lugares en Punta Alta"}</div>
+        <div style={{ fontSize: 11, letterSpacing: 2, color: "#8C8C8C", textTransform: "uppercase" }}>{modoAlta ? "Portal de comercios · Comunidad PA Gastronómica" : "Comunidad PA Gastronómica · tus lugares en Punta Alta"}</div>
         <div style={{ fontSize: 21, fontWeight: 800, marginTop: 3 }}>{modoAlta ? "Sumá tu comercio gastronómico" : "Portal de comercios"}</div>
         <div style={{ fontSize: 13, color: "#9A9A9A", marginTop: 3 }}>{modoAlta ? "Buscamos cafés, bares, restaurantes y todo lo relacionado con la gastronomía en la ciudad y la zona. Completá los datos de tu comercio y tu promo para los socios: administración los revisa y te avisa por WhatsApp." : "Completá tu información y tus promos. Administración las revisa y las publica."}</div>
-        {wspAdm && <a href={linkWsp(wspAdm, modoAlta ? "Hola! Recibí la invitación para sumar mi comercio a la comunidad de Grupo Nkt y tengo una consulta." : "Hola! Soy un comercio de la comunidad de Grupo Nkt" + (pub && pub.nombre ? " («" + pub.nombre + "»)" : "") + " y tengo una consulta.")} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 10, padding: "9px 16px", borderRadius: 999, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 13 }}>💬 Comunicarme con administración</a>}
+        {wspAdm && <a href={linkWsp(wspAdm, modoAlta ? "Hola! Recibí la invitación para sumar mi comercio a la Comunidad PA Gastronómica y tengo una consulta." : "Hola! Soy un comercio de la Comunidad PA Gastronómica" + (pub && pub.nombre ? " («" + pub.nombre + "»)" : "") + " y tengo una consulta.")} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 10, padding: "9px 16px", borderRadius: 999, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 13 }}>💬 Comunicarme con administración</a>}
       </div>
 
-      {modoAlta && altaRow && altaRow.estado === "pendiente" && <div style={{ ...tarj, borderColor: "#D4A01788", background: "#16120A", textAlign: "center" }}><div style={{ fontSize: 34 }}>✅</div><div style={{ fontSize: 16, fontWeight: 800, margin: "4px 0", color: "#E5C467" }}>Recibimos tu solicitud</div><div style={{ fontSize: 13.5, color: "#C8B27A", lineHeight: 1.5 }}>Administración de Grupo Nkt la está revisando. Cuando la aprueben te avisamos por WhatsApp con el link de tu portal.</div>{wspAdm && <a href={linkWsp(wspAdm, "Hola! Acabo de mandar la solicitud de mi comercio" + ((altaRow.datos || {}).nombre ? " «" + altaRow.datos.nombre + "»" : "") + " para sumarme a la comunidad de Grupo Nkt.")} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 12, padding: "12px", borderRadius: 10, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>💬 Avisar a administración por WhatsApp</a>}</div>}
+      {modoAlta && altaRow && altaRow.estado === "pendiente" && <div style={{ ...tarj, borderColor: "#D4A01788", background: "#16120A", textAlign: "center" }}><div style={{ fontSize: 34 }}>✅</div><div style={{ fontSize: 16, fontWeight: 800, margin: "4px 0", color: "#E5C467" }}>Recibimos tu solicitud</div><div style={{ fontSize: 13.5, color: "#C8B27A", lineHeight: 1.5 }}>Administración de la comunidad la está revisando. Cuando la aprueben te avisamos por WhatsApp con el link de tu portal.</div>{wspAdm && <a href={linkWsp(wspAdm, "Hola! Acabo de mandar la solicitud de mi comercio" + ((altaRow.datos || {}).nombre ? " «" + altaRow.datos.nombre + "»" : "") + " para sumarme a la Comunidad PA Gastronómica.")} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 12, padding: "12px", borderRadius: 10, background: "#25D366", color: "#08240F", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>💬 Avisar a administración por WhatsApp</a>}</div>}
       {modoAlta && altaRow && altaRow.estado === "aprobada" && <div style={{ ...tarj, borderColor: "#3A7D4488", background: "#0F2415", textAlign: "center" }}><div style={{ fontSize: 34 }}>🎉</div><div style={{ fontSize: 16, fontWeight: 800, margin: "4px 0", color: "#9FE0AA" }}>¡Tu comercio ya está en la comunidad!</div><div style={{ fontSize: 13.5, color: "#B8D8BE", lineHeight: 1.5 }}>Este es tu portal: ahí editás tu tarjeta, cargás tus novedades y canjeás los cupones. Guardá el link.</div>{altaLink && <a href={altaLink} style={{ display: "block", marginTop: 10, padding: "12px", borderRadius: 10, background: "#3A7D44", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Entrar a mi portal</a>}</div>}
       {modoAlta && altaRow && altaRow.estado === "rechazada" && <div style={{ ...tarj, borderColor: "#C1440E88", background: "#1F120C", fontSize: 13.5 }}><b style={{ color: "#E0714A" }}>✕ No pudimos aprobar tu solicitud.</b>{altaRow.motivo ? <div style={{ marginTop: 4 }}>Motivo: {altaRow.motivo}</div> : null}<div style={{ marginTop: 4, color: "#B8B8B8" }}>Corregí lo que haga falta y volvé a enviarla.</div></div>}
 
@@ -401,7 +401,7 @@ export default function PortalComercio() {
         var caja = function (t, v, sub) { return <div style={{ flex: "1 1 120px", background: "#111", border: "1px solid #1E1E1E", borderRadius: 12, padding: "11px 12px" }}><div style={{ fontSize: 10, color: "#8C8C8C", textTransform: "uppercase", letterSpacing: 1 }}>{t}</div><div style={{ fontSize: 26, fontWeight: 800, color: "#F0EDE8", lineHeight: 1.15 }}>{v}</div>{sub && <div style={{ fontSize: 11, color: "#7E7E7E" }}>{sub}</div>}</div>; };
         return (
           <div>
-            <div style={{ fontSize: 13, color: "#9A9A9A", margin: "0 2px 8px", lineHeight: 1.45 }}>Lo que la comunidad de Grupo Nkt te trajo, en los últimos 30 días.</div>
+            <div style={{ fontSize: 13, color: "#9A9A9A", margin: "0 2px 8px", lineHeight: 1.45 }}>Lo que la Comunidad PA Gastronómica te trajo, en los últimos 30 días.</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               {caja("Canjes", String(r30.canjes), rt.canjes + " en total")}
               {caja("Socios distintos", String(r30.socios), rt.socios + " en total")}
@@ -435,7 +435,7 @@ export default function PortalComercio() {
               ["🖼️", "Tu placa para redes", "una imagen con tu logo y tu promo, lista para publicar."],
               ["🖨️", "Tu cartel de mostrador", "una hoja con tu logo, tu promo y un QR: ves cuántos socios nuevos trajiste."],
               ["🎁", "Sorteos con tu premio", "los socios suman tickets al sorteo que prefieran; vos aportás el premio y figurás como su dueño."],
-              ["📲", "Te difundimos en nuestras redes", "El Bodegón, Kusama, Colantonio's y Grupo Nkt."]].map(function (b, i) {
+              ["📲", "Te difundimos en nuestras redes", "El Bodegón, Kusama, Colantonio's y la Comunidad PA Gastronómica."]].map(function (b, i) {
               return <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, lineHeight: 1.4 }}><span style={{ fontSize: 18, lineHeight: 1.2 }}>{b[0]}</span><span><b style={{ color: "#F0EDE8" }}>{b[1]}</b> <span style={{ color: "#B8B8B8" }}>· {b[2]}</span></span></div>;
             })}
           </div>
@@ -544,7 +544,7 @@ export default function PortalComercio() {
       {pub && !pausado && (
         <div style={tarj}>
           <div style={{ fontSize: 15, fontWeight: 800 }}>📣 Tu placa para redes</div>
-          <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Una imagen lista para publicar: «Somos parte de la Comunidad Grupo Nkt», con tu logo, tu nombre y tu promo de hoy. Publicala en tus redes y etiquetá a Grupo Nkt: te ayuda a vos y a la comunidad.</div>
+          <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Una imagen lista para publicar: «Somos parte de la Comunidad PA Gastronómica», con tu logo, tu nombre y tu promo de hoy. Publicala en tus redes y etiquetá a la Comunidad PA Gastronómica: te ayuda a vos y a la comunidad.</div>
           {msgPlaca && <div style={{ marginTop: 8, fontSize: 13, color: "#9FE0AA", fontWeight: 700 }}>{msgPlaca}</div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
             {[["post", "⬇️ Para publicación"], ["historia", "⬇️ Para historias"]].map(function (t) {
@@ -553,7 +553,7 @@ export default function PortalComercio() {
           </div>
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid #1E1E1E" }}>
             <div style={{ fontSize: 15, fontWeight: 800 }}>🖨️ Cartel para tu mostrador</div>
-            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Una hoja A4 para imprimir y pegar en tu local: «Somos parte de la Comunidad Grupo Nkt», con tu logo, tu promo y un código QR. Quien lo escanea se suma a la comunidad, y te contamos cuántos socios nuevos trajiste (lo ves en <b style={{ color: "#F0EDE8" }}>Mis números</b>).</div>
+            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Una hoja A4 para imprimir y pegar en tu local: «Somos parte de la Comunidad PA Gastronómica», con tu logo, tu promo y un código QR. Quien lo escanea se suma a la comunidad, y te contamos cuántos socios nuevos trajiste (lo ves en <b style={{ color: "#F0EDE8" }}>Mis números</b>).</div>
             <button disabled={haciendoCartel} onClick={bajarCartel} style={{ marginTop: 10, width: "100%", padding: "11px", borderRadius: 10, border: "1px solid #3A7D4488", background: "#3A7D4422", color: "#8FD19A", fontFamily: "inherit", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>{haciendoCartel ? "Armando…" : "⬇️ Bajar el cartel para imprimir"}</button>
           </div>
           <div style={{ fontSize: 11, color: "#7E7E7E", marginTop: 8, lineHeight: 1.45 }}>Muestra lo que está publicado hoy en tu tarjeta. Si cambiás tu promo, volvé a bajarla cuando se apruebe.</div>

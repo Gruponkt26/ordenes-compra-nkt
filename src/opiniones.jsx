@@ -147,7 +147,7 @@ export function Opinar() {
   var fondo = { minHeight: "100vh", background: "#0D0D0D", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", padding: "22px 16px 40px", boxSizing: "border-box" };
   var caja = { maxWidth: 440, margin: "0 auto" };
   // Para volver a la página de Grupo Nkt (los 3 locales y la comunidad) desde cualquier parte de la opinión.
-  var volver = <a href={"/grupo/" + (modoPrueba ? "?prueba" : "")} style={{ display: "inline-block", marginBottom: 14, padding: "8px 14px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#161616", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>← Volver a Grupo Nkt</a>;
+  var volver = <a href={"/grupo/" + (modoPrueba ? "?prueba" : "")} style={{ display: "inline-block", marginBottom: 14, padding: "8px 14px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#161616", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>← Volver a la comunidad</a>;
 
   var wDig = fWsp.replace(/\D/g, "");
   // "Ya soy parte": entra con su WhatsApp, sin volver a cargar sus datos. La opinión queda con su nombre.
@@ -209,17 +209,17 @@ export function Opinar() {
     var inpS = { width: "100%", boxSizing: "border-box", padding: "11px 13px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#0D0D0D", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 15, marginBottom: 8 };
     var btn = { width: "100%", padding: "14px", borderRadius: 12, border: "none", background: "#C1440E", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 15, fontWeight: 800, cursor: "pointer" };
     var beneficios = <div style={{ fontSize: 13, color: "#C8C8C8", lineHeight: 1.6, marginTop: 12 }}>Cada compra en cualquiera de nuestros locales va a tener beneficios si sos parte de la comunidad. ¡Mostrá tu cupón en caja!</div>;
-    var consentimiento = <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.5, marginTop: 8 }}>Al unirme acepto que Grupo Nkt me escriba por WhatsApp con novedades y beneficios. Puedo pedir que me saquen de la lista cuando quiera.</div>;
+    var consentimiento = <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.5, marginTop: 8 }}>Al unirme acepto que la Comunidad PA Gastronómica me escriba por WhatsApp con novedades y beneficios. Puedo pedir que me saquen de la lista cuando quiera.</div>;
     var irPortal = (
       <div style={{ marginTop: 14 }}>
-        <a href={"/grupo/" + (modoPrueba ? "?prueba" : "")} style={{ display: "block", padding: "14px", borderRadius: 12, background: "#1F4D2A", border: "1px solid #3A7D44", color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" }}>Entrar a mi Grupo Nkt</a>
+        <a href={"/grupo/" + (modoPrueba ? "?prueba" : "")} style={{ display: "block", padding: "14px", borderRadius: 12, background: "#1F4D2A", border: "1px solid #3A7D44", color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" }}>Entrar a mi comunidad</a>
         <a href={"/grupo/?instalar" + (modoPrueba ? "&prueba" : "")} style={{ display: "block", marginTop: 8, padding: "12px", borderRadius: 12, background: "#14100A", border: "1px solid #D4A01766", color: "#D4A017", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>📲 Descargar la app</a>
         <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.5, marginTop: 6 }}>Ahí tenés tu cupón, las novedades, delivery y reservas. Agregalo a tu inicio para tenerlo siempre a mano.</div>
       </div>
     );
     if (cuponNuevo) return (
       <div style={tarjeta}>
-        <div style={tit}>🎉 ¡Ya sos parte de la comunidad Grupo Nkt!</div>
+        <div style={tit}>🎉 ¡Ya sos parte de la Comunidad PA Gastronómica!</div>
         {!cuponNuevo.sinCupon && <TarjetaCupon cupon={cuponNuevo} />}
         {beneficios}
         {socioAct && !(socioAct.dia && socioAct.mes) && !cumpleOk && (
@@ -240,7 +240,7 @@ export function Opinar() {
     );
     if (yaEsParte) return (
       <div style={tarjeta}>
-        <div style={tit}>✅ Ya sos parte de la comunidad Grupo Nkt</div>
+        <div style={tit}>✅ Ya sos parte de la Comunidad PA Gastronómica</div>
         {cuponYa && <TarjetaCupon cupon={cuponYa} />}
         {beneficios}
         {irPortal}
@@ -278,7 +278,7 @@ export function Opinar() {
             </div>
           )}
           {errCom && <div style={{ color: "#E0714A", fontSize: 12.5, marginBottom: 8 }}>{errCom}</div>}
-          <button onClick={hacerUnirse} disabled={sumando} style={btn}>{sumando ? "Sumándote…" : "Unirme a la comunidad de beneficios Grupo Nkt"}</button>
+          <button onClick={hacerUnirse} disabled={sumando} style={btn}>{sumando ? "Sumándote…" : "Unirme a la Comunidad PA Gastronómica"}</button>
           {consentimiento}
         </div>
       </div>
@@ -1124,7 +1124,7 @@ function QRParaImprimir() {
             <div key={url} style={{ background: "#F4ECDC", color: ink, borderRadius: 18 * z, padding: (16 * z) + "px " + (14 * z) + "px", textAlign: "center", breakInside: "avoid", pageBreakAfter: grande ? "always" : "auto", border: (4 * z) + "px solid " + color, fontFamily: "'Jost','Futura','Century Gothic','Inter',sans-serif" }}>
               <div style={{ minHeight: 44 * z, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 4 * z }}>
                 {it.comunidad
-                  ? <div style={{ fontSize: 17 * z, fontWeight: 800, letterSpacing: 1 }}>COMUNIDAD <span style={{ color: color }}>GRUPO NKT</span></div>
+                  ? <div style={{ fontSize: 17 * z, fontWeight: 800, letterSpacing: 1 }}>COMUNIDAD <span style={{ color: color }}>PA GASTRONÓMICA</span></div>
                   : LOGOS[it.local]
                     ? <LogoLocal id={it.local} alto={(it.local === "l1" ? 22 : 42) * z} chico />
                     : <div style={{ fontSize: 17 * z, fontWeight: 800, color: color }}>{l.emoji} {l.nombre}</div>}
@@ -1136,7 +1136,7 @@ function QRParaImprimir() {
               <div style={{ fontSize: 20 * z, fontWeight: 800, marginTop: 10 * z, lineHeight: 1.15 }}>{it.comunidad ? "Sumate a la comunidad" : "¿Cómo te fue?"}</div>
               <div style={{ fontSize: 12.5 * z, color: suave, marginTop: 2 * z }}>{it.comunidad ? "Tu cupón de beneficios y las novedades, en tu celular" : "Escaneá y opiná en 20 segundos"}</div>
               {conTickets && !it.comunidad && <div style={{ fontSize: 13 * z, fontWeight: 800, color: color, marginTop: 6 * z }}>🎟️ Y jugá para ganar tickets del sorteo</div>}
-              {!it.comunidad && <div style={{ fontSize: 10.5 * z, color: suave, marginTop: 8 * z, letterSpacing: 0.5 }}>Comunidad Grupo Nkt · tus lugares en Punta Alta</div>}
+              {!it.comunidad && <div style={{ fontSize: 10.5 * z, color: suave, marginTop: 8 * z, letterSpacing: 0.5 }}>Comunidad PA Gastronómica · tus lugares en Punta Alta</div>}
               <button className="qr-no-imprimir" onClick={function () { copiar(url); }} style={{ marginTop: 8, padding: "5px 10px", borderRadius: 7, border: "1px solid #CCC", background: "#F4F4F4", color: "#333", fontSize: 11, cursor: "pointer" }}>
                 {copiado === url ? "✓ Copiado" : "Copiar enlace"}
               </button>

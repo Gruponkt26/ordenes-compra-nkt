@@ -4,14 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gestión Grupo NKT</title>
-    <link rel="icon" type="image/png" href="/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
-    <!-- La página pública de Grupo Nkt (/grupo/) se instala como su propia app: el manifest correcto tiene que estar desde la carga, antes de que el navegador decida qué ofrecer instalar. -->
+    <!-- La página pública de la comunidad (/grupo/) se instala como su propia app: el manifest correcto tiene que estar desde la carga, antes de que el navegador decida qué ofrecer instalar. -->
     <script>
       (function () {
         var grupo = /^\/grupo(\/|$)/.test(location.pathname) || /[?&]grupo(&|=|$)/.test(location.search);
         document.write('<link rel="manifest" href="' + (grupo ? "/manifest-grupo.json" : "/manifest.json") + '" />');
-        document.write('<meta name="apple-mobile-web-app-title" content="' + (grupo ? "Grupo Nkt" : "Gestión Grupo NKT") + '" />');
+        document.write('<meta name="apple-mobile-web-app-title" content="' + (grupo ? "PA Gastronómica" : "Gestión Grupo NKT") + '" />');
+        // El ícono de la pestaña y de la pantalla de inicio: el de la comunidad en /grupo/ y /comercio/, el de la app de gestión en el resto.
+        var pa = grupo || /^\/comercio(\/|$)/.test(location.pathname);
+        var ico = pa ? "/pa-192.png" : "/icon-192.png";
+        document.write('<link rel="icon" type="image/png" href="' + ico + '" />');
+        document.write('<link rel="apple-touch-icon" href="' + ico + '" />');
       })();
     </script>
     <meta name="theme-color" content="#C1440E" />

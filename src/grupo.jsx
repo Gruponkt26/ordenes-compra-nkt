@@ -149,7 +149,7 @@ function TarjetaTickets(props) {
             return (
               <div key={pr.id} style={{ borderTop: "1px solid #1E1E1E", padding: "8px 0" }}>
                 <div style={{ fontSize: 13, color: "#F0EDE8", fontWeight: 800 }}>{pr.premio}</div>
-                <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>{pr.de_nombre ? "de " + pr.de_nombre : "Grupo Nkt"}{pr.fecha_sorteo ? " · se sortea el " + fechaLarga(pr.fecha_sorteo) : ""}</div>
+                <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>{pr.de_nombre ? "de " + pr.de_nombre : "Comunidad PA Gastronómica"}{pr.fecha_sorteo ? " · se sortea el " + fechaLarga(pr.fecha_sorteo) : ""}</div>
                 {pr.cond && <div style={{ fontSize: 11, color: "#8C8C8C", fontStyle: "italic" }}>{pr.cond}</div>}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 5 }}>
                   <span style={{ fontSize: 12, color: mios ? "#9FE0AA" : "#8C8C8C" }}>{mios ? "🎟️ Tenés " + mios + " acá" : "Todavía no sumaste tickets"}</span>
@@ -320,13 +320,13 @@ function VentanaReclamo(props) {
           <div style={{ textAlign: "center", padding: "10px 4px" }}>
             <div style={{ fontSize: 34 }}>✅</div>
             <div style={{ fontSize: 16, fontWeight: 800, margin: "6px 0" }}>Recibimos tu reclamo</div>
-            <div style={{ fontSize: 13.5, color: "#B8B8B8", lineHeight: 1.5 }}>Lo ve administración de Grupo Nkt. Si hace falta, te escribimos por WhatsApp. Gracias por avisarnos.</div>
+            <div style={{ fontSize: 13.5, color: "#B8B8B8", lineHeight: 1.5 }}>Lo ve administración de la comunidad. Si hace falta, te escribimos por WhatsApp. Gracias por avisarnos.</div>
             <button onClick={props.onCerrar} style={{ marginTop: 14, padding: "11px 22px", borderRadius: 10, border: "none", background: "#1A6B8A", color: "#fff", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Cerrar</button>
           </div>
         ) : (
           <div>
             <div style={{ fontSize: 16, fontWeight: 800 }}>⚠️ Tuve un problema en {c.nombre}</div>
-            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>Esto lo ve solo administración de Grupo Nkt, no el comercio. Nos sirve para que la comunidad funcione bien.</div>
+            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>Esto lo ve solo administración de la comunidad, no el comercio. Nos sirve para que la comunidad funcione bien.</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
               {MOTIVOS_RECLAMO.map(function (m) { var on = motivo === m; return <button key={m} onClick={function () { setMotivo(m); }} style={{ textAlign: "left", padding: "10px 12px", borderRadius: 10, border: "1px solid " + (on ? "#E0714A" : "#2A2A2A"), background: on ? "#E0714A22" : "#161616", color: "#F0EDE8", fontFamily: "inherit", fontSize: 14, cursor: "pointer" }}>{on ? "● " : "○ "}{m}</button>; })}
             </div>
@@ -405,7 +405,7 @@ function VentanaOpinionComercio(props) {
         ) : (
           <div>
             <div style={{ fontSize: 16, fontWeight: 800 }}>⭐ ¿Cómo te fue en {c.nombre}?</div>
-            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>La ven el comercio y administración de Grupo Nkt. No se publica con tu WhatsApp.</div>
+            <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, margin: "4px 0 12px" }}>La ven el comercio y administración de la comunidad. No se publica con tu WhatsApp.</div>
             {PREGUNTAS_COMERCIO.map(function (q) {
               return (
                 <div key={q[0]} style={{ marginBottom: 8 }}>
@@ -524,7 +524,7 @@ export function TarjetaComercio(props) {
         {leerMenu(c.menu).length > 0
           ? <button onClick={function () { setViendoCarta(true); }} style={{ ...boton, cursor: "pointer", fontFamily: "inherit" }}>🍽️ Ver la carta</button>
           : item(linkWeb(c.carta), "🍽️ Ver la carta")}
-        {item(linkWsp(c.wsp, "Hola " + c.nombre + "! Los vi en la comunidad de Grupo Nkt."), "💬 Escribinos")}
+        {item(linkWsp(c.wsp, "Hola " + c.nombre + "! Los vi en la Comunidad PA Gastronómica."), "💬 Escribinos")}
         {item(linkWeb(c.instagram, "instagram"), "📸 Instagram")}
         <button onClick={function () { if (props.cupon && props.cupon.wsp) setOpinando(true); else setAvisoOpinar(true); }} style={{ ...boton, gridColumn: "1 / -1", cursor: "pointer", fontFamily: "inherit", borderColor: "#D4A01788", color: "#F0D890" }}>⭐ Dejar opinión</button>
       </div>
@@ -567,7 +567,7 @@ function BeneficiosJuntos(props) {
 // Franja de comercios amigos, justo debajo del cupón: se desliza de costado y, al tocar uno, se abre su tarjeta completa.
 // Invitación a los comercios: bloque destacado + consulta por WhatsApp. Lo ven todos (socios y quien todavía no se unió).
 function CtaComercio(props) {
-  var linkConsulta = linkWsp(props.wspAdmin, "Hola! Tengo un comercio y quiero sumarme a la comunidad de Grupo Nkt. ¿Me cuentan cómo es?");
+  var linkConsulta = linkWsp(props.wspAdmin, "Hola! Tengo un comercio y quiero sumarme a la Comunidad PA Gastronómica. ¿Me cuentan cómo es?");
   return (
     <div>
       <div style={{ marginTop: 12, background: "linear-gradient(135deg,#C1440E,#E8602A)", borderRadius: 16, padding: "16px 16px 14px", textAlign: "center", boxShadow: "0 4px 18px #C1440E55" }}>
@@ -672,7 +672,7 @@ function PanelReclamos(props) {
           {lista && vista.length === 0 && <div style={{ fontSize: 12, color: "#6E6E6E", padding: "6px 0" }}>No hay reclamos {filtro === "abiertos" ? "abiertos" : filtro === "resueltos" ? "resueltos" : ""}.</div>}
           {vista.map(function (r) {
             var est = ESTADOS_RECLAMO.find(function (e) { return e.id === r.estado; }) || ESTADOS_RECLAMO[0];
-            var wa = linkWsp(r.wsp, "Hola " + (r.nombre || "") + "! Te escribimos de Grupo Nkt por lo que nos contaste de " + (r.comercio_nombre || "un comercio amigo") + ". Queremos entender qué pasó para resolverlo. ¿Podés contarnos un poco más?");
+            var wa = linkWsp(r.wsp, "Hola " + (r.nombre || "") + "! Te escribimos de la Comunidad PA Gastronómica por lo que nos contaste de " + (r.comercio_nombre || "un comercio amigo") + ". Queremos entender qué pasó para resolverlo. ¿Podés contarnos un poco más?");
             return (
               <div key={r.id} style={{ borderTop: "1px solid #1A1A1A", padding: "9px 0" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
@@ -782,7 +782,7 @@ export async function cargarPremios(todos) {
 // Un premio es «de un comercio amigo» cuando su dueño es uno de ellos (los de Grupo Nkt son «grupo», l1, l2 o l3).
 function esPremioAmigo(pr) { return /^com_/.test(String((pr && pr.de_id) || "")); }
 function opcionesPremioDe(comercios) {
-  return [{ id: "grupo", nombre: "Grupo Nkt" }].concat(LOCALES_GRUPO.map(function (l) { return { id: l.id, nombre: l.nombre }; }), (comercios || []).map(function (c) { return { id: c.id, nombre: c.nombre, amigo: true }; }));
+  return [{ id: "grupo", nombre: "Comunidad PA Gastronómica" }].concat(LOCALES_GRUPO.map(function (l) { return { id: l.id, nombre: l.nombre }; }), (comercios || []).map(function (c) { return { id: c.id, nombre: c.nombre, amigo: true }; }));
 }
 function PanelSorteo(props) {
   var tarjeta = props.tarjeta, socios = props.socios || [];
@@ -818,7 +818,7 @@ function PanelSorteo(props) {
   var hechosMes = sorteos.filter(function (x) { return x.mes === mes; });
   var yaGanaron = {}; hechosMes.forEach(function (x) { yaGanaron[x.ganador_wsp] = true; });
   var opciones = opcionesPremioDe(comercios);
-  function nombreDe(id) { var o = opciones.find(function (x) { return x.id === id; }); return o ? o.nombre : "Grupo Nkt"; }
+  function nombreDe(id) { var o = opciones.find(function (x) { return x.id === id; }); return o ? o.nombre : "Comunidad PA Gastronómica"; }
   function publico(m) { var ap = String((m && m.apellido) || "").trim(); return ((m && m.nombre) || "").trim() + (ap ? " " + ap.charAt(0).toUpperCase() + "." : ""); }
   function deTxt(x) { return x.premio_de_nombre ? " (premio de " + x.premio_de_nombre + ")" : ""; }
   function agregarPremio() {
@@ -875,7 +875,7 @@ function PanelSorteo(props) {
     });
   }
   function avisarGanador(x) {
-    var txt = "Hola " + String(x.ganador_nombre || "").split(" ")[0] + "! 🎉 Ganaste el sorteo de " + mesNombreLargo(x.mes) + " de la Comunidad Grupo Nkt: " + (x.premio || "el premio") + (x.premio_de_nombre ? " (de " + x.premio_de_nombre + ")" : "") + ". Escribinos para coordinar cómo retirarlo. ¡Felicitaciones y gracias por ser parte!";
+    var txt = "Hola " + String(x.ganador_nombre || "").split(" ")[0] + "! 🎉 Ganaste el sorteo de " + mesNombreLargo(x.mes) + " de la Comunidad PA Gastronómica: " + (x.premio || "el premio") + (x.premio_de_nombre ? " (de " + x.premio_de_nombre + ")" : "") + ". Escribinos para coordinar cómo retirarlo. ¡Felicitaciones y gracias por ser parte!";
     window.open(linkWsp(x.ganador_wsp, txt), "_blank");
   }
   function publicar(x) {
@@ -904,7 +904,7 @@ function PanelSorteo(props) {
                 <div style={{ fontSize: 11, color: "#C8C8C8", fontWeight: 700, marginBottom: 4 }}>¿Qué sorteos se muestran y se pueden hacer?</div>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12.5, padding: "3px 0" }}>
                   <input type="checkbox" checked={cfg.ticketsGrupo !== false} onChange={function (e) { cambiarInterruptor("ticketsGrupo", e.target.checked); }} />
-                  🍷 Sorteos de nuestros locales <span style={{ color: "#8C8C8C" }}>(Grupo Nkt, El Bodegón, Kusama, Colantonio's)</span>
+                  🍷 Sorteos de nuestros locales <span style={{ color: "#8C8C8C" }}>(la comunidad, El Bodegón, Kusama, Colantonio's)</span>
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12.5, padding: "3px 0" }}>
                   <input type="checkbox" checked={cfg.ticketsAmigos !== false} onChange={function (e) { cambiarInterruptor("ticketsAmigos", e.target.checked); }} />
@@ -934,7 +934,7 @@ function PanelSorteo(props) {
                 return (
                   <div key={pr.id} style={{ borderTop: "1px solid #161616", padding: "8px 0", opacity: pr.activo === false || tipoApagado ? 0.55 : 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 800 }}>{pr.premio}</div>
-                    <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>de <b style={{ color: "#C8C8C8" }}>{pr.de_nombre || "Grupo Nkt"}</b>{opciones.find(function (o) { return o.id === pr.de_id && o.amigo; }) ? " · comercio amigo" : ""}{pr.activo === false ? " · ⏸ pausado" : ""}{tipoApagado ? " · 🚫 sorteos de " + (esPremioAmigo(pr) ? "comercios amigos" : "nuestros locales") + " apagados" : ""}</div>
+                    <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>de <b style={{ color: "#C8C8C8" }}>{pr.de_nombre || "PA Gastronómica"}</b>{opciones.find(function (o) { return o.id === pr.de_id && o.amigo; }) ? " · comercio amigo" : ""}{pr.activo === false ? " · ⏸ pausado" : ""}{tipoApagado ? " · 🚫 sorteos de " + (esPremioAmigo(pr) ? "comercios amigos" : "nuestros locales") + " apagados" : ""}</div>
                     <div style={{ fontSize: 11.5, color: "#C8C8C8", marginTop: 2 }}>📅 {pr.fecha_sorteo ? "Se sortea el " + fechaLarga(pr.fecha_sorteo) : "Sin fecha"} · {sorteado ? <span style={{ color: "#9FE0AA" }}>🏆 sorteado: {sorteado.ganador_publico}</span> : abierto ? <span style={{ color: "#8FD19A" }}>abierto</span> : <span style={{ color: "#E5C467" }}>cerrado (pasó la fecha, falta sortear)</span>} · 👥 {ins.socios} socio{ins.socios === 1 ? "" : "s"} · 🎟️ {ins.tickets} ticket{ins.tickets === 1 ? "" : "s"}</div>
                     <div style={{ display: "flex", gap: 6, marginTop: 5, flexWrap: "wrap" }}>
                       {!sorteado && <button onClick={function () { sortear(pr); }} disabled={ocupado || pr.activo === false || tipoApagado} style={{ ...btn, padding: "6px 12px", border: "none", background: pr.activo === false || tipoApagado ? "#2A2A2A" : "#C1440E", color: "#fff", fontSize: 12 }}>🎲 Sortear este premio</button>}
@@ -951,7 +951,7 @@ function PanelSorteo(props) {
                 <input value={nuevo.premio} onChange={function (e) { var v = e.target.value; setNuevo(function (n) { return { ...n, premio: v }; }); }} placeholder="Ej: una cena para dos" style={{ ...inp, width: "100%", marginBottom: 6 }} />
                 <div style={{ fontSize: 11, color: "#8C8C8C", marginBottom: 3 }}>¿De quién es el premio?</div>
                 <select value={nuevo.de} onChange={function (e) { var v = e.target.value; setNuevo(function (n) { return { ...n, de: v }; }); }} style={{ ...inp, width: "100%" }}>
-                  <optgroup label="Grupo Nkt">{opciones.filter(function (o) { return !o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>
+                  <optgroup label="Comunidad y locales">{opciones.filter(function (o) { return !o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>
                   {opciones.some(function (o) { return o.amigo; }) && <optgroup label="Comercios amigos">{opciones.filter(function (o) { return o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>}
                 </select>
                 <div style={{ fontSize: 11, color: "#8C8C8C", margin: "6px 0 3px" }}>Fecha del sorteo (opcional; hasta ese día los socios pueden sumar tickets)</div>
@@ -1052,11 +1052,11 @@ function PanelComerciosRed(props) {
   function ofrecerAviso(c, texto) { setAvisoCom({ nombre: (c && c.nombre) || "el comercio", link: c && c.wsp ? linkWsp(c.wsp, texto) : "" }); }
   // Novedades de los comercios: se publican cuando administración las aprueba. Cada comercio puede mandar 1 por semana; las extra las habilita administración (se cobran aparte).
   function limpiarNov(n) { var o = { ...n }; delete o.id; delete o.comercio; return o; }
-  function aprobarNov(n) { guardarFila(n.id, "grupo_novedad_comercio", { ...limpiarNov(n), estado: "aprobada", aprobada_at: new Date().toISOString() }).then(function () { recargar(); setMsg("✓ Novedad publicada."); setTimeout(function () { setMsg(""); }, 3000); ofrecerAviso((lista || []).find(function (x) { return x.id === n.comercio_id; }), "Hola! Tu novedad «" + n.titulo + "» ya está publicada para los socios de la comunidad de Grupo Nkt. ¡Gracias!"); }); }
+  function aprobarNov(n) { guardarFila(n.id, "grupo_novedad_comercio", { ...limpiarNov(n), estado: "aprobada", aprobada_at: new Date().toISOString() }).then(function () { recargar(); setMsg("✓ Novedad publicada."); setTimeout(function () { setMsg(""); }, 3000); ofrecerAviso((lista || []).find(function (x) { return x.id === n.comercio_id; }), "Hola! Tu novedad «" + n.titulo + "» ya está publicada para los socios de la Comunidad PA Gastronómica. ¡Gracias!"); }); }
   function rechazarNov(n) {
     var m = window.prompt("Motivo del rechazo (lo ve el comercio en su portal):", "");
     if (m === null) return;
-    guardarFila(n.id, "grupo_novedad_comercio", { ...limpiarNov(n), estado: "rechazada", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { recargar(); ofrecerAviso((lista || []).find(function (x) { return x.id === n.comercio_id; }), "Hola! No pudimos aprobar tu novedad «" + n.titulo + "» en la comunidad de Grupo Nkt" + (m.trim() ? ": " + m.trim() : "") + ". Podés corregirla desde tu portal."); });
+    guardarFila(n.id, "grupo_novedad_comercio", { ...limpiarNov(n), estado: "rechazada", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { recargar(); ofrecerAviso((lista || []).find(function (x) { return x.id === n.comercio_id; }), "Hola! No pudimos aprobar tu novedad «" + n.titulo + "» en la Comunidad PA Gastronómica" + (m.trim() ? ": " + m.trim() : "") + ". Podés corregirla desde tu portal."); });
   }
   // Premios que ofrecen los comercios para el sorteo: al aprobar se crea el premio (de ese comercio); la fecha se ajusta en «Sorteos y premios».
   function limpiarOferta(o) { var x = { ...o }; delete x.id; return x; }
@@ -1066,7 +1066,7 @@ function PanelComerciosRed(props) {
       if (!ok) { setMsg("No se pudo crear el premio. Probá de nuevo."); setTimeout(function () { setMsg(""); }, 4000); return; }
       guardarFila(o.id, "grupo_oferta_premio", { ...limpiarOferta(o), estado: "aprobado", premio_id: pid, resuelto_at: new Date().toISOString() }).then(function () {
         recargar(); setMsg("✓ Premio aprobado: ya figura en «Sorteos y premios»."); setTimeout(function () { setMsg(""); }, 4000);
-        ofrecerAviso((lista || []).find(function (x) { return x.id === o.comercio_id; }), "Hola! Aprobamos tu premio «" + o.premio + "» para el sorteo de la comunidad de Grupo Nkt 🎁. ¡Gracias por sumarte!");
+        ofrecerAviso((lista || []).find(function (x) { return x.id === o.comercio_id; }), "Hola! Aprobamos tu premio «" + o.premio + "» para el sorteo de la Comunidad PA Gastronómica 🎁. ¡Gracias por sumarte!");
       });
     });
   }
@@ -1106,7 +1106,7 @@ function PanelComerciosRed(props) {
     guardarFila("cominv_" + t, "grupo_comercio_invitacion", { creada_at: new Date().toISOString(), nota: (nom || "").trim(), wsp: num }).then(function (ok) {
       if (!ok) { setMsg("No se pudo crear la invitación. Probá de nuevo."); return; }
       var url = window.location.origin + "/comercio/?i=" + t;
-      var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te invitamos a sumar tu comercio a la comunidad de Grupo Nkt: lo mostramos a nuestros socios y ellos reciben un beneficio para visitarte. Completá tus datos y tu promo acá, sin compromiso, y lo revisamos: " + url;
+      var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te invitamos a sumar tu comercio a la Comunidad PA Gastronómica: lo mostramos a nuestros socios y ellos reciben un beneficio para visitarte. Completá tus datos y tu promo acá, sin compromiso, y lo revisamos: " + url;
       setAvisoCom({ nombre: (nom && nom.trim()) || "el comercio", link: linkWsp(num, texto), invitar: true });
     });
   }
@@ -1117,7 +1117,7 @@ function PanelComerciosRed(props) {
     if (!numeroWsp(num)) { setMsg("Ese número de WhatsApp no parece válido."); setTimeout(function () { setMsg(""); }, 4000); return; }
     var nom = window.prompt("¿Cómo se llama el comercio o la persona? (opcional)", "");
     if (nom === null) return;
-    var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te paso el link de la comunidad de Grupo Nkt, para que veas cómo la ven nuestros socios y cómo se muestran los comercios amigos: " + window.location.origin + "/grupo/ . Si te interesa sumar tu comercio, avisanos y te contamos cómo.";
+    var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te paso el link de la Comunidad PA Gastronómica, para que veas cómo la ven nuestros socios y cómo se muestran los comercios amigos: " + window.location.origin + "/grupo/ . Si te interesa sumar tu comercio, avisanos y te contamos cómo.";
     setAvisoCom({ nombre: (nom && nom.trim()) || "el comercio", link: linkWsp(num, texto), msj: "✓ Mensaje listo para ", boton: "💬 Enviar link de la comunidad" });
   }
   function aprobarAlta(a) {
@@ -1131,7 +1131,7 @@ function PanelComerciosRed(props) {
         guardarFila(a.id, "grupo_comercio_alta", { ...o, estado: "aprobada", resuelto_at: new Date().toISOString() }).then(function () {
           recargar(); setMsg("✓ Comercio creado y publicado.");
           var url = window.location.origin + "/comercio/?c=" + encodeURIComponent(cid) + "&k=" + t;
-          ofrecerAviso({ nombre: d.nombre, wsp: d.wsp }, "Hola! Tu comercio ya está en la comunidad de Grupo Nkt 🎉. Este es tu link para editar tu tarjeta, cargar novedades y canjear cupones. Guardalo: " + url);
+          ofrecerAviso({ nombre: d.nombre, wsp: d.wsp }, "Hola! Tu comercio ya está en la Comunidad PA Gastronómica 🎉. Este es tu link para editar tu tarjeta, cargar novedades y canjear cupones. Guardalo: " + url);
         });
       });
     });
@@ -1140,7 +1140,7 @@ function PanelComerciosRed(props) {
     var m = window.prompt("Motivo del rechazo (lo ve el comercio):", "");
     if (m === null) return;
     var o = { ...a }; delete o.id;
-    guardarFila(a.id, "grupo_comercio_alta", { ...o, estado: "rechazada", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { recargar(); ofrecerAviso({ nombre: (a.datos || {}).nombre, wsp: (a.datos || {}).wsp }, "Hola! No pudimos aprobar la solicitud de tu comercio en la comunidad de Grupo Nkt" + (m.trim() ? ": " + m.trim() : "") + ". Podés corregirla con el mismo link que te pasamos y volver a enviarla."); });
+    guardarFila(a.id, "grupo_comercio_alta", { ...o, estado: "rechazada", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { recargar(); ofrecerAviso({ nombre: (a.datos || {}).nombre, wsp: (a.datos || {}).wsp }, "Hola! No pudimos aprobar la solicitud de tu comercio en la Comunidad PA Gastronómica" + (m.trim() ? ": " + m.trim() : "") + ". Podés corregirla con el mismo link que te pasamos y volver a enviarla."); });
   }
   // Pausar: deja de verse en la página y el comercio ve el motivo en su portal. Reactivar lo vuelve a mostrar.
   function pausar(c) {
@@ -1173,7 +1173,7 @@ function PanelComerciosRed(props) {
     ks.forEach(function (k) { aplicar[k] = d[k] === undefined ? "" : d[k]; anterior[k] = c[k] === undefined ? "" : c[k]; });
     guardarComercio({ ...c, ...aplicar, pautas_ok_at: cam.enviado_at || c.pautas_ok_at || "" }).then(function (ok) {
       if (!ok) { setMsg("No se pudo publicar. Probá de nuevo."); return; }
-      guardarFila("comcambio_" + c.id, "grupo_comercio_cambio", { ...cam, estado: "aprobado", resuelto_at: new Date().toISOString(), anterior: anterior, aplicado: ks, deshecho: false }).then(function () { setVerCambio(""); recargar(); setMsg("✓ Publicado."); setTimeout(function () { setMsg(""); }, 3000); ofrecerAviso({ ...c, ...aplicar }, "Hola! Tu tarjeta en la comunidad de Grupo Nkt ya está publicada con los cambios que mandaste. ¡Gracias!"); });
+      guardarFila("comcambio_" + c.id, "grupo_comercio_cambio", { ...cam, estado: "aprobado", resuelto_at: new Date().toISOString(), anterior: anterior, aplicado: ks, deshecho: false }).then(function () { setVerCambio(""); recargar(); setMsg("✓ Publicado."); setTimeout(function () { setMsg(""); }, 3000); ofrecerAviso({ ...c, ...aplicar }, "Hola! Tu tarjeta en la Comunidad PA Gastronómica ya está publicada con los cambios que mandaste. ¡Gracias!"); });
     });
   }
   // Deshacer la última aprobación: vuelve a los valores que había antes de aprobar.
@@ -1187,7 +1187,7 @@ function PanelComerciosRed(props) {
   function rechazar(c, cam) {
     var m = window.prompt("Motivo del rechazo (lo ve el comercio en su portal):", "");
     if (m === null) return;
-    guardarFila("comcambio_" + c.id, "grupo_comercio_cambio", { ...cam, estado: "rechazado", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { setVerCambio(""); recargar(); ofrecerAviso(c, "Hola! No pudimos aprobar los cambios de tu tarjeta en la comunidad de Grupo Nkt" + (m.trim() ? ": " + m.trim() : "") + ". Corregilos desde tu portal y volvé a enviarlos."); });
+    guardarFila("comcambio_" + c.id, "grupo_comercio_cambio", { ...cam, estado: "rechazado", motivo: m.trim(), resuelto_at: new Date().toISOString() }).then(function () { setVerCambio(""); recargar(); ofrecerAviso(c, "Hola! No pudimos aprobar los cambios de tu tarjeta en la Comunidad PA Gastronómica" + (m.trim() ? ": " + m.trim() : "") + ". Corregilos desde tu portal y volvé a enviarlos."); });
   }
   return (
     <div style={tarjeta}>
@@ -1565,7 +1565,7 @@ function cuponComoImagen(c) {
       x.fillText("Se usa una sola vez", 450, 860);
       x.fillStyle = "#8FD19A"; x.font = "bold 34px sans-serif"; x.fillText("Válido en cualquiera de los 3 locales", 450, 925);
       x.fillStyle = "#C8C8C8"; x.font = "30px sans-serif"; x.fillText("El Bodegón · Kusama · Colantonio's", 450, 970);
-      x.fillStyle = "#8C8C8C"; x.font = "26px sans-serif"; x.fillText("Mostralo en caja · Grupo Nkt", 450, 1025);
+      x.fillStyle = "#8C8C8C"; x.font = "26px sans-serif"; x.fillText("Mostralo en caja · PA Gastronómica", 450, 1025);
       cv.toBlob(function (b) { res(b); }, "image/png");
     }
     img.onload = function () { dibujar(true); };
@@ -1580,7 +1580,7 @@ async function guardarCuponImagen(c) {
   try { archivo = new File([blob], "Cupon_GrupoNkt_" + c.codigo + ".png", { type: "image/png" }); } catch (e) {}
   // En el celular se abre el menú de compartir (ahí aparece "Guardar imagen" y WhatsApp); si no se puede, se descarga.
   if (archivo && navigator.canShare && navigator.canShare({ files: [archivo] })) {
-    try { await navigator.share({ files: [archivo], title: "Mi cupón Grupo Nkt" }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.share({ files: [archivo], title: "Mi cupón PA Gastronómica" }); return; } catch (e) { if (e && e.name === "AbortError") return; }
   }
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Cupon_GrupoNkt_" + c.codigo + ".png"; a.click();
 }
@@ -1697,11 +1697,11 @@ export function GrupoNkt() {
     }).catch(function () {});
   }, [cupon && cupon.codigo]);
   useEffect(function () {
-    document.title = "Comunidad Grupo Nkt";
+    document.title = "Comunidad PA Gastronómica";
     // Al agregarla al inicio, el celular instala "Grupo Nkt" (no la app de gestión) y la abre siempre en esta página.
     try {
       var lm = document.querySelector('link[rel="manifest"]'); if (lm) lm.setAttribute("href", "/manifest-grupo.json");
-      var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.setAttribute("content", "Grupo Nkt");
+      var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.setAttribute("content", "PA Gastronómica");
     } catch (e) {}
     recordarOrigenDeUrl();
     cargarConfigGrupo().then(function (c) { setCfg(c); setCfgListo(true); });
@@ -1784,7 +1784,7 @@ export function GrupoNkt() {
         var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
         return (
           <div style={{ background: "#14100A", border: "1px solid #D4A01766", borderRadius: 16, padding: "14px", marginBottom: 14, textAlign: "center" }}>
-            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 18, fontWeight: 800, color: "#D4A017" }}>📲 Descargá la app Grupo Nkt</div>
+            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 18, fontWeight: 800, color: "#D4A017" }}>📲 Descargá la app PA Gastronómica</div>
             <div style={{ fontSize: 12.5, color: "#C8C8C8", lineHeight: 1.5, margin: "6px 0 10px" }}>Tené tu cupón, las novedades, el delivery y las reservas siempre a mano, como una app más de tu celular. Es gratis y no ocupa espacio.</div>
             <button onClick={function () {
               if (cupon && cupon.wsp && !modoPrueba) registrarApp(cupon.wsp, cupon.nombre, "toco");
@@ -1794,9 +1794,9 @@ export function GrupoNkt() {
             {!instalar && verPasos && (
               <div style={{ textAlign: "left", fontSize: 12.5, color: "#C8C8C8", lineHeight: 1.8, background: "#0D0D0D", border: "1px solid #2A2A2A", borderRadius: 12, padding: "10px 12px", marginTop: 10 }}>
                 {ios ? (
-                  <div><b>En iPhone (con Safari):</b><br />1. Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).<br />2. Elegí <b>«Agregar a pantalla de inicio»</b>.<br />3. Tocá <b>Agregar</b>. ¡Listo! Te queda el ícono de Grupo Nkt.</div>
+                  <div><b>En iPhone (con Safari):</b><br />1. Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).<br />2. Elegí <b>«Agregar a pantalla de inicio»</b>.<br />3. Tocá <b>Agregar</b>. ¡Listo! Te queda el ícono de PA Gastronómica.</div>
                 ) : (
-                  <div><b>En Android (con Chrome):</b><br />1. Tocá los <b>tres puntos</b> de arriba a la derecha.<br />2. Elegí <b>«Instalar app»</b> o <b>«Agregar a la pantalla de inicio»</b>.<br />3. Confirmá. ¡Listo! Te queda el ícono de Grupo Nkt.</div>
+                  <div><b>En Android (con Chrome):</b><br />1. Tocá los <b>tres puntos</b> de arriba a la derecha.<br />2. Elegí <b>«Instalar app»</b> o <b>«Agregar a la pantalla de inicio»</b>.<br />3. Confirmá. ¡Listo! Te queda el ícono de PA Gastronómica.</div>
                 )}
               </div>
             )}
@@ -1878,7 +1878,7 @@ export function GrupoNkt() {
         ["2", "También sentado en la mesa", "Si estás sentado en la mesa del local, también podés usarlo. Pedí que lo canjeen antes de pagar la cuenta. Ojo: se puede usar un solo cupón por mesa."],
         ["3", "Pedí que lo canjeen antes de pagar", "El cajero lo busca y te aplica lo que corresponde en ese local: puede ser un descuento o un beneficio especial. Mirá arriba lo que vale hoy en cada uno."],
         ["4", "Se usa una sola vez", "Cuando lo canjean, listo: ese cupón ya no se puede volver a usar."],
-        ["5", "Te llega el siguiente solo", "Apenas canjeás uno, ya queda listo el próximo para tu siguiente visita, con un código nuevo. Lo ves acá, al entrar a Grupo Nkt."],
+        ["5", "Te llega el siguiente solo", "Apenas canjeás uno, ya queda listo el próximo para tu siguiente visita, con un código nuevo. Lo ves acá, al entrar a la Comunidad PA Gastronómica."],
         ["6", "Ojo con el vencimiento", "Cada cupón vale " + (cfg.cuponDias || 30) + " días. La fecha figura en tu cupón. Si se vence sin usar, al volver a entrar recibís uno nuevo."]
       ].map(function (p) {
         return (
@@ -1996,12 +1996,12 @@ export function GrupoNkt() {
           </div>
         ) : hecho === "ya" ? (
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 14, color: "#C8C8C8", lineHeight: 1.6 }}>✅ Ya sos parte de la comunidad Grupo Nkt. ¡Gracias por acompañarnos!</div>
+            <div style={{ fontSize: 14, color: "#C8C8C8", lineHeight: 1.6 }}>✅ Ya sos parte de la Comunidad PA Gastronómica. ¡Gracias por acompañarnos!</div>
           </div>
         ) : (
           <div>
             <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 800, color: "#D4A017", textAlign: "center" }}>Sumate a la comunidad para comenzar a recibir tus cupones de beneficios</div>
-            <div style={{ fontSize: 13, color: "#B8B8B8", lineHeight: 1.55, margin: "6px 0 12px", textAlign: "center" }}>Enterate primero de las novedades, los platos nuevos, los sorteos y los beneficios de Grupo Nkt.</div>
+            <div style={{ fontSize: 13, color: "#B8B8B8", lineHeight: 1.55, margin: "6px 0 12px", textAlign: "center" }}>Enterate primero de las novedades, los platos nuevos, los sorteos y los beneficios de la comunidad.</div>
             <input value={nombre} onChange={function (e) { setNombre(e.target.value); }} maxLength={60} placeholder="Tu nombre" style={inp} />
             <input value={apellido} onChange={function (e) { setApellido(e.target.value); }} maxLength={60} placeholder="Tu apellido" style={inp} />
             <input value={wsp} onChange={function (e) { setWsp(e.target.value); }} maxLength={20} inputMode="tel" placeholder="Tu WhatsApp (ej: 2914123456)" style={inp} />
@@ -2016,7 +2016,7 @@ export function GrupoNkt() {
             </select>
             <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12, color: "#9A9A9A", lineHeight: 1.5, margin: "4px 0 10px", cursor: "pointer" }}>
               <input type="checkbox" checked={acepta} onChange={function (e) { setAcepta(e.target.checked); }} style={{ marginTop: 2 }} />
-              <span>Acepto que Grupo Nkt me escriba por WhatsApp con novedades y beneficios. Puedo pedir que me saquen de la lista cuando quiera.</span>
+              <span>Acepto que la Comunidad PA Gastronómica me escriba por WhatsApp con novedades y beneficios. Puedo pedir que me saquen de la lista cuando quiera.</span>
             </label>
             {error && <div style={{ color: "#E0714A", fontSize: 13, marginBottom: 8 }}>{error}</div>}
             <button onClick={unirse} disabled={enviando} style={{ width: "100%", padding: "14px", borderRadius: 12, border: "none", background: "#C1440E", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 16, fontWeight: 800, cursor: "pointer" }}>{enviando ? "Sumándote…" : "Sumarme"}</button>
@@ -2032,8 +2032,8 @@ export function GrupoNkt() {
     <div style={fondo}><div style={caja}>
       {modoPrueba && <div style={{ background: "#2A1A00", border: "1px solid #E0914A", color: "#E0914A", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, textAlign: "center", marginBottom: 14 }}>🧪 Modo prueba: lo que cargues acá no cuenta y lo podés borrar desde el panel.</div>}
       <div style={{ textAlign: "center", marginBottom: 22 }}>
-        <img src="/icon-192.png" alt="Grupo Nkt" style={{ width: 112, height: 112, borderRadius: 24, display: "block", margin: "0 auto 8px" }} />
-        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6, color: "#F0EDE8" }}>Comunidad Grupo Nkt</div>
+        <img src="/pa-perfil.png" alt="Comunidad PA Gastronómica" style={{ width: 112, height: 112, borderRadius: 24, display: "block", margin: "0 auto 8px" }} />
+        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6, color: "#F0EDE8" }}>Comunidad PA Gastronómica</div>
         <div style={{ fontSize: 14, color: "#B8B8B8", marginTop: 4, lineHeight: 1.5 }}>{cfg.frase || "Tus lugares en Punta Alta"}</div>
       </div>
       {esParte ? (
@@ -2238,12 +2238,12 @@ export function PanelComunidadCajero(props) {
   }
   return (
     <div>
-      <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 10 }}>🌐 Comunidad Grupo Nkt{nomLocal ? " · " + nomLocal : ""}</div>
+      <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 10 }}>🌐 Comunidad PA Gastronómica{nomLocal ? " · " + nomLocal : ""}</div>
       <PanelCanje local={nomLocal} localId={local} usuario={props.usuario} onCanje={cargar} />
       <div style={{ ...tarjeta, textAlign: "center" }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>📲 QR para sumar clientes</div>
         <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.5, marginBottom: 10 }}>Mostrale este QR al cliente: lo escanea con la cámara, se suma a la comunidad y recibe su cupón.</div>
-        {qrC && <div style={{ background: "#fff", padding: 8, borderRadius: 12, display: "inline-block" }}><img src={qrC} alt="QR Grupo Nkt" style={{ width: 170, display: "block" }} /></div>}
+        {qrC && <div style={{ background: "#fff", padding: 8, borderRadius: 12, display: "inline-block" }}><img src={qrC} alt="QR Comunidad PA Gastronómica" style={{ width: 170, display: "block" }} /></div>}
         <div><button onClick={function () { setQrGrande(true); }} style={{ marginTop: 10, padding: "10px 16px", borderRadius: 10, border: "none", background: "#C1440E", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>🔍 Mostrar en pantalla grande</button></div>
       </div>
       <div style={tarjeta}>
@@ -2295,9 +2295,9 @@ export function PanelComunidadCajero(props) {
       </div>
       {qrGrande && (
         <div onClick={function () { setQrGrande(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.92)", zIndex: 200, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 16, textAlign: "center" }}>
-          <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 800, color: "#F0EDE8", marginBottom: 6 }}>Sumate a Grupo Nkt</div>
+          <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 800, color: "#F0EDE8", marginBottom: 6 }}>Sumate a la Comunidad PA Gastronómica</div>
           <div style={{ fontSize: 13.5, color: "#C8C8C8", marginBottom: 14 }}>Escaneá el QR con la cámara de tu celular</div>
-          <div style={{ background: "#fff", padding: 12, borderRadius: 16 }}><img src={qrC} alt="QR Grupo Nkt" style={{ width: "min(78vw, 360px)", display: "block" }} /></div>
+          <div style={{ background: "#fff", padding: 12, borderRadius: 16 }}><img src={qrC} alt="QR Comunidad PA Gastronómica" style={{ width: "min(78vw, 360px)", display: "block" }} /></div>
           <div style={{ fontSize: 12, color: "#8C8C8C", marginTop: 16 }}>Tocá la pantalla para cerrar</div>
         </div>
       )}
@@ -2523,7 +2523,7 @@ export function PanelComunidad() {
   // (se guarda en la misma novedad, así no se repite aunque se cierre o se use otra compu).
   function abrirEnvio(n) {
     setEnvNov(n); setEnvLocal("todos");
-    setEnvMsg("Hola {nombre}! Novedad de Grupo Nkt 🎉\n\n*" + n.titulo + "*\n" + n.texto + "\n\nMirá todo en " + urlGrupo());
+    setEnvMsg("Hola {nombre}! Novedad de la Comunidad PA Gastronómica 🎉\n\n*" + n.titulo + "*\n" + n.texto + "\n\nMirá todo en " + urlGrupo());
   }
   function enviarA(m) {
     var url = linkWsp(m.wsp, envMsg.replace(/\{nombre\}/g, (m.nombre || "").split(" ")[0]));
@@ -2705,10 +2705,10 @@ export function PanelComunidad() {
         </div>}
       </div>
       <div style={tarjeta}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>🌐 Página «Grupo Nkt» para el público</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>🌐 Página «Comunidad PA Gastronómica» para el público</div>
         <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.6, marginBottom: 10 }}>Es lo que ve el cliente al escanear este QR: los locales, pedir por WhatsApp, opinar y sumarse a la comunidad. Podés ponerlo en las mesas, en la bolsa del delivery y en las redes.</div>
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-          {qr && <div style={{ background: "#fff", padding: 8, borderRadius: 10 }}><img src={qr} alt="QR Grupo Nkt" style={{ width: 130, display: "block" }} /></div>}
+          {qr && <div style={{ background: "#fff", padding: 8, borderRadius: 10 }}><img src={qr} alt="QR Comunidad PA Gastronómica" style={{ width: 130, display: "block" }} /></div>}
           <div style={{ flex: 1, minWidth: 190 }}>
             <div style={{ fontSize: 11.5, color: "#C8C8C8", wordBreak: "break-all", marginBottom: 8 }}>{urlGrupo()}</div>
             <button onClick={copiar} style={{ padding: "7px 13px", borderRadius: 8, border: "1px solid #333", background: "#161616", color: "#F0EDE8", fontSize: 12, cursor: "pointer", marginRight: 8 }}>{copiado ? "✓ Copiado" : "Copiar enlace"}</button>
@@ -2742,7 +2742,7 @@ export function PanelComunidad() {
 
       <div style={tarjeta}>
         <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>📣 Novedades para los miembros</div>
-        <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.6, marginBottom: 10 }}>Lo que publiques acá lo ven los clientes al entrar a «Grupo Nkt»: promociones, platos nuevos, eventos, cambios de horario.</div>
+        <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.6, marginBottom: 10 }}>Lo que publiques acá lo ven los clientes al entrar a «Comunidad PA Gastronómica»: promociones, platos nuevos, eventos, cambios de horario.</div>
         <input value={formNov.titulo} onChange={function (e) { var v = e.target.value; setFormNov(function (f) { return { ...f, titulo: v }; }); }} maxLength={80} placeholder="Título (ej: Noche de pizzas 2x1)" style={sel} />
         <textarea value={formNov.texto} onChange={function (e) { var v = e.target.value; setFormNov(function (f) { return { ...f, texto: v }; }); }} rows={3} placeholder="Texto de la novedad" style={{ ...sel, resize: "vertical" }} />
         <div style={{ marginBottom: 8 }}>
@@ -2895,7 +2895,7 @@ export function PanelComunidad() {
             {lista.slice(0, 100).map(function (c) {
               var e = estadoCupon(c), col = e === "activo" ? "#4C9A5A" : e === "usado" ? "#8C8C8C" : "#E0714A";
               var primer = String(c.nombre || "").split(" ")[0];
-              var txt = "Hola " + primer + "! Te recordamos que tenés un cupón de Grupo Nkt de " + fraseDescuento(cfg) + " (" + c.codigo + "), válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR") + " en cualquiera de nuestros locales. Tu portal con novedades, delivery y reservas: " + urlGrupo() + " ¡Te esperamos!";
+              var txt = "Hola " + primer + "! Te recordamos que tenés un cupón de la Comunidad PA Gastronómica de " + fraseDescuento(cfg) + " (" + c.codigo + "), válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR") + " en cualquiera de nuestros locales. Tu portal con novedades, delivery y reservas: " + urlGrupo() + " ¡Te esperamos!";
               return (
                 <div key={c.codigo} style={{ padding: "7px 0", borderTop: "1px solid #161616", fontSize: 12.5 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -2994,7 +2994,7 @@ export function PanelComunidad() {
                     {m.cupon && (function () {
                       var cp = cupones.find(function (x) { return x.codigo === m.cupon; });
                       var est = cp ? estadoCupon(cp) : "";
-                      var txt = "Hola " + m.nombre + "! Este es tu cupón de Grupo Nkt: " + m.cupon + (cp ? " (" + fraseDescuento(cfg) + ", válido hasta el " + new Date(cp.vence).toLocaleDateString("es-AR") + "). Es válido en cualquiera de los 3 locales (El Bodegón, Kusama y Colantonio's): mostralo en caja. Entrá a tu portal con novedades, delivery y reservas: " + urlGrupo() : ".");
+                      var txt = "Hola " + m.nombre + "! Este es tu cupón de la Comunidad PA Gastronómica: " + m.cupon + (cp ? " (" + fraseDescuento(cfg) + ", válido hasta el " + new Date(cp.vence).toLocaleDateString("es-AR") + "). Es válido en cualquiera de los 3 locales (El Bodegón, Kusama y Colantonio's): mostralo en caja. Entrá a tu portal con novedades, delivery y reservas: " + urlGrupo() : ".");
                       var rc = resumenCup(m.wsp);
                       return <div style={{ fontSize: 11, color: "#C8C8C8", marginTop: 2 }}>🎟️ {m.cupon}{est ? " · " + (est === "activo" ? "vigente" : est === "usado" ? "usado" : "vencido") : ""} · <b style={{ color: "#D4A017" }}>{rc.total} {rc.total === 1 ? "cupón" : "cupones"} · {rc.usados} canjeado{rc.usados === 1 ? "" : "s"} · {rc.vencidos} vencido{rc.vencidos === 1 ? "" : "s"}</b> <a href={linkWsp(m.wsp, txt)} target="_blank" rel="noreferrer" style={{ color: "#4C9A5A", textDecoration: "none", marginLeft: 6 }}>💬 Enviarle su cupón</a></div>;
                     })()}

@@ -1,4 +1,4 @@
-// Placa para redes de un comercio amigo: «Somos parte de la Comunidad Grupo Nkt», con su logo, su nombre y su promo vigente.
+// Placa para redes de un comercio amigo: «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre y su promo vigente.
 // Se dibuja en un canvas con lo que el comercio ya cargó en su portal, y se baja como imagen PNG lista para publicar.
 import { promoVigente } from "./grupo.jsx";
 
@@ -47,11 +47,11 @@ function dibujar(c, alto, logoNkt, logoCom) {
   var W = 1080, H = alto, vert = alto > 1200;
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   var ctx = cv.getContext("2d");
-  var color = /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#C1440E";
+  var color = /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7A1422";
   ctx.fillStyle = "#f4ecdc"; ctx.fillRect(0, 0, W, H);
-  var g1 = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 760); g1.addColorStop(0, "#c1440e40"); g1.addColorStop(1, "#c1440e00");
+  var g1 = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 760); g1.addColorStop(0, "#7A142240"); g1.addColorStop(1, "#7A142200");
   ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
-  var g2 = ctx.createRadialGradient(0, H, 0, 0, H, 640); g2.addColorStop(0, "#c1440e1f"); g2.addColorStop(1, "#c1440e00");
+  var g2 = ctx.createRadialGradient(0, H, 0, 0, H, 640); g2.addColorStop(0, "#7A14221f"); g2.addColorStop(1, "#7A142200");
   ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = "alphabetic";
   var y = vert ? 150 : 84;
@@ -59,13 +59,13 @@ function dibujar(c, alto, logoNkt, logoCom) {
   if (logoNkt) { rect(ctx, 76, y - 20, 96, 96, 22); ctx.save(); ctx.clip(); ctx.drawImage(logoNkt, 76, y - 20, 96, 96); ctx.restore(); }
   ctx.fillStyle = "#6b6256"; ctx.font = "500 28px " + FUENTE; if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "6px";
   ctx.fillText("COMUNIDAD", 196, y + 22);
-  ctx.fillStyle = "#1d1a16"; ctx.font = "800 34px " + FUENTE; ctx.fillText("GRUPO NKT", 196, y + 64);
+  ctx.fillStyle = "#1d1a16"; ctx.font = "800 34px " + FUENTE; ctx.fillText("PA GASTRONÓMICA", 196, y + 64);
   if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "0px";
   // titular
   y += vert ? 320 : 150;
   ctx.fillStyle = "#4a4339"; ctx.font = "500 46px " + FUENTE; ctx.fillText("Somos parte de la", 76, y);
   ctx.fillStyle = "#1d1a16"; ctx.font = "800 " + (vert ? 108 : 96) + "px " + FUENTE; ctx.fillText("Comunidad", 76, y + (vert ? 112 : 100));
-  ctx.fillStyle = "#c1440e"; ctx.fillText("Grupo Nkt", 76, y + (vert ? 228 : 204));
+  ctx.fillStyle = "#7A1422"; ctx.fillText("PA Gastronómica", 76, y + (vert ? 228 : 204));
   y += vert ? 330 : 270;
   // el comercio: logo + nombre
   var lado = vert ? 220 : 170;
@@ -93,7 +93,7 @@ function dibujar(c, alto, logoNkt, logoCom) {
   // pie
   var pie = H - (vert ? 110 : 64);
   ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Sumate a la comunidad", W / 2, pie - 56);
-  ctx.fillStyle = "#c1440e"; ctx.font = "800 34px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, pie - 12);
+  ctx.fillStyle = "#7A1422"; ctx.font = "800 34px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, pie - 12);
   ctx.fillStyle = "#6b6256"; ctx.font = "500 26px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", W / 2, pie + 30);
   ctx.textAlign = "left";
   return cv;
@@ -105,7 +105,7 @@ export function aBlob(cv) { return new Promise(function (res, rej) { try { cv.to
 export async function descargarPlaca(c, formato) {
   var alto = formato === "historia" ? 1920 : 1080;
   await cargarFuente();
-  var nkt = await cargarImagen("/icon-192.png", false);
+  var nkt = await cargarImagen("/pa-192.png", false);
   var logo = c.logo ? await cargarImagen(c.logo, true) : null;
   var blob;
   try { blob = await aBlob(dibujar(c, alto, nkt, logo)); }

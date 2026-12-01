@@ -2,12 +2,12 @@
 
 Para pegar y cambiar el nombre. Pensados para cuando el comercio escribe por WhatsApp (por ejemplo, después de ver la placa).
 
-Antes de usarlos: comprobar la cantidad de socios en el panel de Comunidad (el número cambia) y tener a mano el PDF `Propuesta-Comunidad-Grupo-Nkt.pdf` y el link de alta (botón **💬 Invitar por WhatsApp** en Comunidad → Comercios amigos).
+Antes de usarlos: comprobar la cantidad de socios en el panel de Comunidad (el número cambia) y tener a mano el PDF `Propuesta-Comunidad-PA-Gastronomica.pdf` y el link de alta (botón **💬 Invitar por WhatsApp** en Comunidad → Comercios adheridos).
 
 ## 1. Cuando te escribe por primera vez
 Responder rápido, mejor en el día.
 
-> Hola [nombre]! Gracias por escribirnos 🙌 Te cuento: la Comunidad Grupo Nkt es la comunidad gastronómica de Punta Alta: reúne a los clientes del Bodegón, Kusama y Colantonio's, hoy somos 70 socios, y buscamos cafés, bares, restaurantes y todo lo gastronómico de la ciudad y la zona. Los comercios que se suman aparecen en nuestra página y los socios los visitan con un cupón de beneficio. ¿Qué tipo de comercio tenés?
+> Hola [nombre]! Gracias por escribirnos 🙌 Te cuento: la Comunidad PA Gastronómica es la comunidad gastronómica de Punta Alta: reúne a los clientes del Bodegón, Kusama y Colantonio's, hoy somos 70 socios, y buscamos cafés, bares, restaurantes y todo lo gastronómico de la ciudad y la zona. Los comercios que se suman aparecen en nuestra página y los socios los visitan con un cupón de beneficio. ¿Qué tipo de comercio tenés?
 
 ## 2. Cuando ya te contó y le interesa (mandar el PDF)
 
@@ -23,9 +23,9 @@ Mandar uno solo. Si no contesta, dejar pasar unos días y no insistir más.
 > Hola [nombre], ¿pudiste ver la propuesta? Si tenés alguna duda te la respondo por acá. Y si preferís que lo hablemos por llamada, también se puede 🙂
 
 ## 4 bis. Aviso a un comercio que ya está en la red: un premio por mes
-Cambiar `[nombre]` y pegar su link privado (botón 🔗 Link de Comunidad → Comercios amigos) donde dice `[link]`. Si el primer sorteo todavía no está aprobado, sumar «te avisamos cuándo arranca».
+Cambiar `[nombre]` y pegar su link privado (botón 🔗 Link de Comunidad → Comercios adheridos) donde dice `[link]`. Si el primer sorteo todavía no está aprobado, sumar «te avisamos cuándo arranca».
 
-> Hola [nombre]! En la Comunidad Grupo Nkt sumamos sorteos con tickets. Cada comercio amigo aporta al menos un premio por mes: lo cargás vos en tu portal (pestaña 🎁 Sorteos) y nosotros lo aprobamos. Tu portal: [link]. ¡Gracias!
+> Hola [nombre]! En la Comunidad PA Gastronómica sumamos sorteos con tickets. Cada comercio adherido aporta al menos un premio por mes: lo cargás vos en tu portal (pestaña 🎁 Sorteos) y nosotros lo aprobamos. Tu portal: [link]. ¡Gracias!
 
 La versión larga (con el cartel de mostrador y la placa) está en la app, en Comunidad → Material para comercios.
 

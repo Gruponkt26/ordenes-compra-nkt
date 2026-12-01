@@ -1,4 +1,4 @@
-// Placa para redes de un comercio amigo: «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre y su promo vigente.
+// Placa para redes de un comercio adherido: «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre y su promo vigente.
 // Se dibuja en un canvas con lo que el comercio ya cargó en su portal, y se baja como imagen PNG lista para publicar.
 import { promoVigente } from "./grupo.jsx";
 

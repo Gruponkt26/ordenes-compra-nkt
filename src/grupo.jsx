@@ -1439,7 +1439,8 @@ export async function cargarNovedadesComercios() {
   } catch (e) { return []; }
 }
 function novedadVisible(n) {
-  var hoy = new Date().toISOString().substring(0, 10);
+  // La fecha de hoy es la local (Argentina), no la UTC: con la UTC, pasadas las 21 h una novedad que vence hoy desaparecía antes de tiempo.
+  var h = new Date(), hoy = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0");
   return n.activa !== false && (!n.hasta || n.hasta >= hoy);
 }
 

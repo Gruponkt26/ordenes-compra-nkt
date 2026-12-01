@@ -1,4 +1,4 @@
-// Cartel de mostrador de un comercio amigo (A4 vertical): «Somos parte de la Comunidad Grupo Nkt», con su logo, su nombre, su promo vigente y un QR
+// Cartel de mostrador de un comercio amigo (A4 vertical): «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre, su promo vigente y un QR
 // que lleva a la comunidad. El QR trae el id del comercio (/grupo/?de=<id>) para contar cuántos socios nuevos trajo cada uno.
 import QRCode from "qrcode";
 import { promoVigente } from "./grupo.jsx";
@@ -8,9 +8,9 @@ function dibujar(c, id, logoNkt, logoCom, qr) {
   var W = 1240, H = 1754;
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   var ctx = cv.getContext("2d");
-  var color = /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#C1440E";
+  var color = /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7A1422";
   ctx.fillStyle = "#F4ECDC"; ctx.fillRect(0, 0, W, H);
-  var g1 = ctx.createRadialGradient(W * 0.9, 0, 0, W * 0.9, 0, 900); g1.addColorStop(0, "#c1440e40"); g1.addColorStop(1, "#c1440e00");
+  var g1 = ctx.createRadialGradient(W * 0.9, 0, 0, W * 0.9, 0, 900); g1.addColorStop(0, "#7A142240"); g1.addColorStop(1, "#7A142200");
   ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
   ctx.lineWidth = 14; ctx.strokeStyle = color; rect(ctx, 30, 30, W - 60, H - 60, 50); ctx.stroke();
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
@@ -18,7 +18,7 @@ function dibujar(c, id, logoNkt, logoCom, qr) {
   if (logoNkt) { rect(ctx, W / 2 - 60, 90, 120, 120, 28); ctx.save(); ctx.clip(); ctx.drawImage(logoNkt, W / 2 - 60, 90, 120, 120); ctx.restore(); }
   ctx.fillStyle = "#6B6256"; ctx.font = "500 34px " + FUENTE; ctx.fillText("Somos parte de la", W / 2, 290);
   ctx.fillStyle = "#1D1A16"; ctx.font = "800 120px " + FUENTE; ctx.fillText("Comunidad", W / 2, 405);
-  ctx.fillStyle = "#C1440E"; ctx.fillText("Grupo Nkt", W / 2, 525);
+  ctx.fillStyle = "#7A1422"; ctx.fillText("PA Gastronómica", W / 2, 525);
   // el comercio
   var lado = 190, y = 570;
   rect(ctx, W / 2 - lado / 2, y, lado, lado, 38); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#E3DCCD"; ctx.stroke();
@@ -36,7 +36,7 @@ function dibujar(c, id, logoNkt, logoCom, qr) {
   if (qr) ctx.drawImage(qr, W / 2 - lq / 2, qy, lq, lq);
   ctx.fillStyle = "#1D1A16"; ctx.font = "800 46px " + FUENTE; ctx.fillText("¿Todavía no sos socio? Escaneá y sumate", W / 2, qy + lq + 85);
   ctx.fillStyle = "#6B6256"; ctx.font = "500 30px " + FUENTE; ctx.fillText("Tu cupón de beneficios y las novedades, en tu celular", W / 2, qy + lq + 130);
-  ctx.fillStyle = "#6B6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Comunidad Grupo Nkt · tus lugares en Punta Alta", W / 2, H - 70);
+  ctx.fillStyle = "#6B6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Comunidad PA Gastronómica · tus lugares en Punta Alta", W / 2, H - 70);
   return cv;
 }
 
@@ -45,7 +45,7 @@ export async function descargarCartel(c, id) {
   await cargarFuente();
   var url = window.location.origin + "/grupo/?de=" + encodeURIComponent(id);
   var qrUrl = await QRCode.toDataURL(url, { margin: 1, width: 660, errorCorrectionLevel: "M" });
-  var qr = await cargarImagen(qrUrl, false), nkt = await cargarImagen("/icon-192.png", false);
+  var qr = await cargarImagen(qrUrl, false), nkt = await cargarImagen("/pa-192.png", false);
   var logo = c.logo ? await cargarImagen(c.logo, true) : null;
   var blob;
   try { blob = await aBlob(dibujar(c, id, nkt, logo, qr)); }

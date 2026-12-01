@@ -32800,7 +32800,7 @@ export default function App() {
           {esSofia&&modulo==="comunidad"&&(
             <div style={{fontFamily:"'Inter',sans-serif"}}>
               <div style={{marginBottom:14}}>
-                <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5}}>Grupo Nkt · clientes, cupones y novedades</div>
+                <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5}}>Comunidad PA Gastronómica · clientes, cupones y novedades</div>
                 <div style={{fontFamily:"'Playfair Display',serif",fontSize:22,fontWeight:800,color:"#F0EDE8"}}>🌐 Comunidad</div>
               </div>
               <PanelComunidad/>

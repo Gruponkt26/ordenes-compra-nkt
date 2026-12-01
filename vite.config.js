@@ -10,7 +10,7 @@ import path from "node:path";
 function conTitulo(html, titulo, descripcion) {
   var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); };
   var host = process.env.VERCEL_PROJECT_PRODUCTION_URL || "";
-  var imagen = host ? '\n    <meta property="og:image" content="https://' + host + '/icon-512.png" />' : "";
+  var imagen = host ? '\n    <meta property="og:image" content="https://' + host + '/pa-512.png" />' : "";
   var meta = '\n    <meta name="description" content="' + esc(descripcion) + '" />' +
     '\n    <meta property="og:type" content="website" />' +
     '\n    <meta property="og:title" content="' + esc(titulo) + '" />' +
@@ -28,11 +28,11 @@ function paginaGrupo() {
       var html = fs.readFileSync(origen, "utf8");
       fs.mkdirSync(path.join(dist, "grupo"), { recursive: true });
       fs.writeFileSync(path.join(dist, "grupo", "index.html"),
-        conTitulo(html, "Comunidad Grupo Nkt · tus lugares en Punta Alta", "Tu cupón de beneficios, las novedades y los lugares de la comunidad: El Bodegón, Kusama, Colantonio's y comercios amigos."));
+        conTitulo(html, "Comunidad PA Gastronómica · tus lugares en Punta Alta", "Tu cupón de beneficios, las novedades y los lugares de la comunidad: El Bodegón, Kusama, Colantonio's y comercios amigos."));
       // El portal de los comercios amigos vive en /comercio/, igual que /grupo/.
       fs.mkdirSync(path.join(dist, "comercio"), { recursive: true });
       fs.writeFileSync(path.join(dist, "comercio", "index.html"),
-        conTitulo(html, "Portal de comercios · Comunidad Grupo Nkt", "Sumá tu comercio a la comunidad de Grupo Nkt o administrá tu tarjeta, tus promos y tus novedades."));
+        conTitulo(html, "Portal de comercios · Comunidad PA Gastronómica", "Sumá tu comercio a la Comunidad PA Gastronómica o administrá tu tarjeta, tus promos y tus novedades."));
     },
   };
 }

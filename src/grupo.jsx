@@ -171,7 +171,7 @@ function TarjetaTickets(props) {
 }
 
 // ─── DE QUÉ COMERCIO VINO EL SOCIO ───
-// El cartel de mostrador de cada comercio amigo lleva un QR a /grupo/?de=<id del comercio>. Se recuerda en el celular y, si la persona se suma, queda anotado en su ficha
+// El cartel de mostrador de cada comercio adherido lleva un QR a /grupo/?de=<id del comercio>. Se recuerda en el celular y, si la persona se suma, queda anotado en su ficha
 // (origen): así cada comercio ve cuántos socios nuevos trajo. Quien ya era socio conserva su origen original.
 export function origenGuardado() { try { var d = localStorage.getItem("nkt_de") || ""; return /^com_[A-Za-z0-9_]+$/.test(d) ? d : ""; } catch (e) { return ""; } }
 function recordarOrigenDeUrl() {
@@ -220,7 +220,7 @@ function TarjetaOpinar(props) {
   );
 }
 
-// ─── COMERCIOS AMIGOS ───
+// ─── COMERCIOS ADHERIDOS ───
 // Comercios que no son de Grupo Nkt pero forman parte de la comunidad: aparecen como una tarjeta más (ámbito grupo_comercio, uno por comercio).
 export async function cargarComercios(soloActivos) {
   try {
@@ -232,7 +232,7 @@ export async function cargarComercios(soloActivos) {
   } catch (e) { return []; }
 }
 // La promo de un comercio solo se muestra mientras está vigente: pasada la fecha de fin, se oculta sola.
-// ─── CANJES EN LOS COMERCIOS AMIGOS ───
+// ─── CANJES EN LOS COMERCIOS ADHERIDOS ───
 // Cuando un comercio canjea el cupón de un socio (por código escrito, como en los locales de Grupo Nkt), el cupón se marca usado, al socio le llega
 // el siguiente y queda un registro del canje (ámbito grupo_canje_comercio) con el que se arma el informe de cada comercio. Sin límite de uso por ahora.
 export async function cargarCanjesComercios() {
@@ -251,7 +251,7 @@ export function resumenCanjes(lista, comercioId, dias) {
   return { canjes: l.length, socios: socios.length, volvieron: socios.filter(function (k) { return porSocio[k] > 1; }).length, gasto: l.reduce(function (a, x) { return a + (Number(x.monto) || 0); }, 0), lista: l };
 }
 // ─── RECLAMOS DE LOS SOCIOS ───
-// Un socio con cupón puede avisar a administración que tuvo un problema en un comercio amigo. Es privado: lo ve solo administración
+// Un socio con cupón puede avisar a administración que tuvo un problema en un comercio adherido. Es privado: lo ve solo administración
 // (ámbito grupo_reclamo, un registro por socio, comercio y semana). El comercio no lo ve; administración decide qué le comunica.
 export var MOTIVOS_RECLAMO = ["No me respetaron el beneficio", "Mala atención", "Servicio fallido o demora", "Me cobraron de más", "Otro motivo"];
 export var ESTADOS_RECLAMO = [{ id: "nuevo", txt: "Nuevo", col: "#E0714A" }, { id: "revision", txt: "En revisión", col: "#D4A017" }, { id: "resuelto", txt: "Resuelto", col: "#4C9A5A" }];
@@ -263,7 +263,7 @@ export async function cargarReclamos() {
     return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
   } catch (e) { return []; }
 }
-// Opiniones de los socios sobre los comercios amigos (ámbito grupo_opinion_comercio, una por socio, comercio y día).
+// Opiniones de los socios sobre los comercios adheridos (ámbito grupo_opinion_comercio, una por socio, comercio y día).
 // Las ve el comercio en su portal (sin el WhatsApp) y administración, que puede ocultar una.
 export async function cargarOpinionesComercios() {
   try {
@@ -342,7 +342,7 @@ function VentanaReclamo(props) {
     </div>
   );
 }
-// La carta de un comercio amigo, dentro de la app: productos y precios por categoría.
+// La carta de un comercio adherido, dentro de la app: productos y precios por categoría.
 function VentanaCarta(props) {
   var c = props.c, items = leerMenu(c.menu), cats = [];
   items.forEach(function (x) { var k = x.c || "Carta"; if (cats.indexOf(k) < 0) cats.push(k); });
@@ -368,7 +368,7 @@ function VentanaCarta(props) {
     </div>
   );
 }
-// «Dejar opinión» de la tarjeta de un comercio amigo: estrellas y un comentario. Un socio, un comercio, una opinión por día.
+// «Dejar opinión» de la tarjeta de un comercio adherido: estrellas y un comentario. Un socio, un comercio, una opinión por día.
 function VentanaOpinionComercio(props) {
   var c = props.c, cupon = props.cupon;
   var [ests, setEsts] = useState({});   // estrellas de cada pregunta: {atencion: 5, productos: 4, …}
@@ -495,7 +495,7 @@ export async function subirLogoComercio(blob, id) {
     return { ok: true, url: SURL + "/storage/v1/object/public/fichajes/comercios/" + id + ".jpg" };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 }
-// La tarjeta de un comercio amigo, como la de un local pero sin pedidos ni reservas.
+// La tarjeta de un comercio adherido, como la de un local pero sin pedidos ni reservas.
 export function TarjetaComercio(props) {
   var c = props.c, color = c.color || "#1A6B8A";
   var [reclamando, setReclamando] = useState(false);
@@ -536,7 +536,7 @@ export function TarjetaComercio(props) {
     </div>
   );
 }
-// Franja de comercios amigos, justo debajo del cupón: se desliza de costado y, al tocar uno, se abre su tarjeta completa.
+// Franja de comercios adheridos, justo debajo del cupón: se desliza de costado y, al tocar uno, se abre su tarjeta completa.
 // Invitación a los comercios: bloque destacado + consulta por WhatsApp. Lo ven todos (socios y quien todavía no se unió).
 function CtaComercio(props) {
   var linkConsulta = linkWsp(props.wspAdmin, "Hola! Tengo un comercio y quiero sumarme a la Comunidad PA Gastronómica. ¿Me cuentan cómo es?");
@@ -582,7 +582,7 @@ function FranjaComercios(props) {
     </div>
   );
 }
-// Administración: las opiniones de los socios sobre cada comercio amigo. Se puede ocultar una (el comercio deja de verla).
+// Administración: las opiniones de los socios sobre cada comercio adherido. Se puede ocultar una (el comercio deja de verla).
 function PanelOpinionesComercios(props) {
   var tarjeta = props.tarjeta;
   var [lista, setLista] = useState(null);
@@ -595,7 +595,7 @@ function PanelOpinionesComercios(props) {
   var ids = Object.keys(porComercio);
   return (
     <div style={tarjeta}>
-      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} ⭐ Opiniones de los comercios amigos{lista ? " (" + lista.length + ")" : ""}</div>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} ⭐ Opiniones de los comercios adheridos{lista ? " (" + lista.length + ")" : ""}</div>
       {abierto && (
         <div style={{ marginTop: 10 }}>
           {lista && ids.length === 0 && <div style={{ fontSize: 12, color: "#8C8C8C" }}>Todavía no hay opiniones.</div>}
@@ -620,7 +620,7 @@ function PanelOpinionesComercios(props) {
     </div>
   );
 }
-// Administración: los reclamos que mandaron los socios sobre los comercios amigos (privados: el comercio no los ve).
+// Administración: los reclamos que mandaron los socios sobre los comercios adheridos (privados: el comercio no los ve).
 function PanelReclamos(props) {
   var tarjeta = props.tarjeta;
   var [lista, setLista] = useState(null);
@@ -637,14 +637,14 @@ function PanelReclamos(props) {
       <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} ⚠️ Reclamos de los socios{nuevos > 0 ? <span style={{ marginLeft: 8, background: "#C1440E", color: "#fff", borderRadius: 99, padding: "1px 8px", fontSize: 11 }}>{nuevos} nuevo{nuevos === 1 ? "" : "s"}</span> : (lista ? " (" + lista.length + ")" : "")}</div>
       {abierto && (
         <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.5, marginBottom: 8 }}>Lo que los socios cuentan desde la tarjeta de un comercio amigo. Es privado: el comercio no lo ve; vos decidís qué le decís y si lo pausás.</div>
+          <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.5, marginBottom: 8 }}>Lo que los socios cuentan desde la tarjeta de un comercio adherido. Es privado: el comercio no lo ve; vos decidís qué le decís y si lo pausás.</div>
           <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
             {[["abiertos", "Abiertos"], ["resueltos", "Resueltos"], ["todos", "Todos"]].map(function (t) { var on = filtro === t[0]; return <button key={t[0]} onClick={function () { setFiltro(t[0]); }} style={{ padding: "5px 11px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#2A2A2A"), background: on ? "#D4A01722" : "none", color: on ? "#F0EDE8" : "#8C8C8C", fontSize: 12, cursor: "pointer" }}>{t[1]}</button>; })}
           </div>
           {lista && vista.length === 0 && <div style={{ fontSize: 12, color: "#6E6E6E", padding: "6px 0" }}>No hay reclamos {filtro === "abiertos" ? "abiertos" : filtro === "resueltos" ? "resueltos" : ""}.</div>}
           {vista.map(function (r) {
             var est = ESTADOS_RECLAMO.find(function (e) { return e.id === r.estado; }) || ESTADOS_RECLAMO[0];
-            var wa = linkWsp(r.wsp, "Hola " + (r.nombre || "") + "! Te escribimos de la Comunidad PA Gastronómica por lo que nos contaste de " + (r.comercio_nombre || "un comercio amigo") + ". Queremos entender qué pasó para resolverlo. ¿Podés contarnos un poco más?");
+            var wa = linkWsp(r.wsp, "Hola " + (r.nombre || "") + "! Te escribimos de la Comunidad PA Gastronómica por lo que nos contaste de " + (r.comercio_nombre || "un comercio adherido") + ". Queremos entender qué pasó para resolverlo. ¿Podés contarnos un poco más?");
             return (
               <div key={r.id} style={{ borderTop: "1px solid #1A1A1A", padding: "9px 0" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
@@ -670,7 +670,7 @@ function PanelReclamos(props) {
     </div>
   );
 }
-// Administración: alta, edición y baja de los comercios amigos.
+// Administración: alta, edición y baja de los comercios adheridos.
 // ─── SORTEO DE TICKETS (administración) ───
 // Cada ticket es una chance: quien tiene 5 tickets tiene 5 veces más probabilidades que quien tiene 1. El sorteo queda guardado (ámbito grupo_sorteo).
 var MESES_NOMBRE = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -707,7 +707,7 @@ export async function cargarJugadasPendientes(wsp) {
     return (Array.isArray(d) ? d : []).map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(function (j) { return j && !j.usada; });
   } catch (e) { return []; }
 }
-// Los comercios amigos ofrecen premios para el sorteo desde su portal (ámbito grupo_oferta_premio): {comercio_id, comercio_nombre, premio, cond, fecha_sugerida, estado, enviado_at}.
+// Los comercios adheridos ofrecen premios para el sorteo desde su portal (ámbito grupo_oferta_premio): {comercio_id, comercio_nombre, premio, cond, fecha_sugerida, estado, enviado_at}.
 // Administración los aprueba (se crea el premio, de ese comercio) o los rechaza con un motivo. Cada comercio se compromete a aportar al menos un premio por mes.
 export async function cargarOfertasPremio() {
   try {
@@ -741,7 +741,7 @@ function premioAbierto(pr, sorteos) {
   if (pr.fecha_sorteo && hoyIso() > pr.fecha_sorteo) return false;
   return true;
 }
-// Los premios del sorteo (ámbito grupo_premio). Pueden ser varios al mismo tiempo; cada uno dice de quién es (un local del grupo o un comercio amigo).
+// Los premios del sorteo (ámbito grupo_premio). Pueden ser varios al mismo tiempo; cada uno dice de quién es (un local del grupo o un comercio adherido).
 // Todos los tickets del mes participan en todos los premios; cada premio se sortea por separado.
 export async function cargarPremios(todos) {
   try {
@@ -751,7 +751,7 @@ export async function cargarPremios(todos) {
     return todos ? l : l.filter(function (x) { return x.activo !== false; });
   } catch (e) { return []; }
 }
-// Un premio es «de un comercio amigo» cuando su dueño es uno de ellos (los de Grupo Nkt son «grupo», l1, l2 o l3).
+// Un premio es «de un comercio adherido» cuando su dueño es uno de ellos (los de Grupo Nkt son «grupo», l1, l2 o l3).
 function esPremioAmigo(pr) { return /^com_/.test(String((pr && pr.de_id) || "")); }
 function opcionesPremioDe(comercios) {
   return [{ id: "grupo", nombre: "Comunidad PA Gastronómica" }].concat(LOCALES_GRUPO.map(function (l) { return { id: l.id, nombre: l.nombre }; }), (comercios || []).map(function (c) { return { id: c.id, nombre: c.nombre, amigo: true }; }));
@@ -880,7 +880,7 @@ function PanelSorteo(props) {
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12.5, padding: "3px 0" }}>
                   <input type="checkbox" checked={cfg.ticketsAmigos !== false} onChange={function (e) { cambiarInterruptor("ticketsAmigos", e.target.checked); }} />
-                  🤝 Sorteos de comercios amigos
+                  🤝 Sorteos de comercios adheridos
                 </label>
                 <div style={{ fontSize: 11, color: "#6E6E6E", lineHeight: 1.45, marginTop: 4 }}>Si apagás uno, sus premios dejan de mostrarse a los socios y no se pueden sortear; los tickets y los sorteos ya hechos se conservan. Para frenar un premio puntual, usá ⏸ Pausar en cada uno.</div>
                 {msg && <div style={{ fontSize: 12, color: "#8FD19A", marginTop: 6, fontWeight: 700 }}>{msg}</div>}
@@ -906,7 +906,7 @@ function PanelSorteo(props) {
                 return (
                   <div key={pr.id} style={{ borderTop: "1px solid #161616", padding: "8px 0", opacity: pr.activo === false || tipoApagado ? 0.55 : 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 800 }}>{pr.premio}</div>
-                    <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>de <b style={{ color: "#C8C8C8" }}>{pr.de_nombre || "PA Gastronómica"}</b>{opciones.find(function (o) { return o.id === pr.de_id && o.amigo; }) ? " · comercio amigo" : ""}{pr.activo === false ? " · ⏸ pausado" : ""}{tipoApagado ? " · 🚫 sorteos de " + (esPremioAmigo(pr) ? "comercios amigos" : "nuestros locales") + " apagados" : ""}</div>
+                    <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>de <b style={{ color: "#C8C8C8" }}>{pr.de_nombre || "PA Gastronómica"}</b>{opciones.find(function (o) { return o.id === pr.de_id && o.amigo; }) ? " · comercio adherido" : ""}{pr.activo === false ? " · ⏸ pausado" : ""}{tipoApagado ? " · 🚫 sorteos de " + (esPremioAmigo(pr) ? "comercios adheridos" : "nuestros locales") + " apagados" : ""}</div>
                     <div style={{ fontSize: 11.5, color: "#C8C8C8", marginTop: 2 }}>📅 {pr.fecha_sorteo ? "Se sortea el " + fechaLarga(pr.fecha_sorteo) : "Sin fecha"} · {sorteado ? <span style={{ color: "#9FE0AA" }}>🏆 sorteado: {sorteado.ganador_publico}</span> : abierto ? <span style={{ color: "#8FD19A" }}>abierto</span> : <span style={{ color: "#E5C467" }}>cerrado (pasó la fecha, falta sortear)</span>} · 👥 {ins.socios} socio{ins.socios === 1 ? "" : "s"} · 🎟️ {ins.tickets} ticket{ins.tickets === 1 ? "" : "s"}</div>
                     <div style={{ display: "flex", gap: 6, marginTop: 5, flexWrap: "wrap" }}>
                       {!sorteado && <button onClick={function () { sortear(pr); }} disabled={ocupado || pr.activo === false || tipoApagado} style={{ ...btn, padding: "6px 12px", border: "none", background: pr.activo === false || tipoApagado ? "#2A2A2A" : "#C1440E", color: "#fff", fontSize: 12 }}>🎲 Sortear este premio</button>}
@@ -924,7 +924,7 @@ function PanelSorteo(props) {
                 <div style={{ fontSize: 11, color: "#8C8C8C", marginBottom: 3 }}>¿De quién es el premio?</div>
                 <select value={nuevo.de} onChange={function (e) { var v = e.target.value; setNuevo(function (n) { return { ...n, de: v }; }); }} style={{ ...inp, width: "100%" }}>
                   <optgroup label="Comunidad y locales">{opciones.filter(function (o) { return !o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>
-                  {opciones.some(function (o) { return o.amigo; }) && <optgroup label="Comercios amigos">{opciones.filter(function (o) { return o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>}
+                  {opciones.some(function (o) { return o.amigo; }) && <optgroup label="Comercios adheridos">{opciones.filter(function (o) { return o.amigo; }).map(function (o) { return <option key={o.id} value={o.id}>{o.nombre}</option>; })}</optgroup>}
                 </select>
                 <div style={{ fontSize: 11, color: "#8C8C8C", margin: "6px 0 3px" }}>Fecha del sorteo (opcional; hasta ese día los socios pueden sumar tickets)</div>
                 <input type="date" value={nuevo.fecha} onChange={function (e) { var v = e.target.value; setNuevo(function (n) { return { ...n, fecha: v }; }); }} style={{ ...inp, width: "100%" }} />
@@ -1089,7 +1089,7 @@ function PanelComerciosRed(props) {
     if (!numeroWsp(num)) { setMsg("Ese número de WhatsApp no parece válido."); setTimeout(function () { setMsg(""); }, 4000); return; }
     var nom = window.prompt("¿Cómo se llama el comercio o la persona? (opcional)", "");
     if (nom === null) return;
-    var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te paso el link de la Comunidad PA Gastronómica, para que veas cómo la ven nuestros socios y cómo se muestran los comercios amigos: " + window.location.origin + "/grupo/ . Si te interesa sumar tu comercio, avisanos y te contamos cómo.";
+    var texto = "Hola" + (nom && nom.trim() ? " " + nom.trim() : "") + "! Te paso el link de la Comunidad PA Gastronómica, para que veas cómo la ven nuestros socios y cómo se muestran los comercios adheridos: " + window.location.origin + "/grupo/ . Si te interesa sumar tu comercio, avisanos y te contamos cómo.";
     setAvisoCom({ nombre: (nom && nom.trim()) || "el comercio", link: linkWsp(num, texto), msj: "✓ Mensaje listo para ", boton: "💬 Enviar link de la comunidad" });
   }
   function aprobarAlta(a) {
@@ -1163,7 +1163,7 @@ function PanelComerciosRed(props) {
   }
   return (
     <div style={tarjeta}>
-      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} 🤝 Comercios amigos de la comunidad{lista ? " (" + lista.length + ")" : ""}</div>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} 🤝 Comercios adheridos de la comunidad{lista ? " (" + lista.length + ")" : ""}</div>
       {abierto && (
         <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.5, marginBottom: 8 }}>Comercios que no son de Grupo Nkt pero forman parte de la comunidad. Aparecen en la página como una tarjeta más, debajo de los tres locales, con su beneficio para quien muestre el cupón.</div>
@@ -1401,7 +1401,7 @@ function MediaNovedad(props) {
     </div>
   );
 }
-// Novedades que mandan los comercios amigos desde su portal (ámbito grupo_novedad_comercio). Solo se publican las aprobadas y vigentes.
+// Novedades que mandan los comercios adheridos desde su portal (ámbito grupo_novedad_comercio). Solo se publican las aprobadas y vigentes.
 // Un comercio puede mandar 1 por semana; más novedades las habilita administración (se cobran aparte).
 export async function cargarNovedadesComercios() {
   try {
@@ -1558,7 +1558,7 @@ async function guardarCuponImagen(c) {
 }
 
 // El recuadro con lo que vale el cupón en cada lugar de la comunidad (descuento o beneficio especial), siempre al día con la configuración:
-// los 3 locales y, en la misma caja, los comercios amigos que tienen una promo vigente.
+// los 3 locales y, en la misma caja, los comercios adheridos que tienen una promo vigente.
 function ValoresPorLocal(props) {
   var cfgT = props.cfg;
   var proms = (props.comercios || []).filter(function (c) { return promoVigente(c); });
@@ -1621,7 +1621,7 @@ export function TarjetaCupon(props) {
     </div>
   );
 }
-// Descuentos y beneficios de todos los lugares de la comunidad (locales y comercios amigos), en su propia caja, aparte del cupón.
+// Descuentos y beneficios de todos los lugares de la comunidad (locales y comercios adheridos), en su propia caja, aparte del cupón.
 export function CajaBeneficios(props) {
   var [cfgL, setCfgL] = useState(props.cfg || null);
   var [comsL, setComsL] = useState(props.comercios || null);
@@ -1638,7 +1638,7 @@ export function CajaBeneficios(props) {
 export function GrupoNkt() {
   var [cfg, setCfg] = useState(CONFIG_VACIA);
   var [cfgListo, setCfgListo] = useState(false);   // para no mostrar valores de relleno mientras carga
-  var [comercios, setComercios] = useState([]);   // comercios amigos de la comunidad (los carga administración)
+  var [comercios, setComercios] = useState([]);   // comercios adheridos de la comunidad (los carga administración)
   var [nombre, setNombre] = useState("");
   var [apellido, setApellido] = useState("");
   var [wsp, setWsp] = useState("");
@@ -1671,7 +1671,7 @@ export function GrupoNkt() {
       var activos = {}; r[2].forEach(function (c) { activos[c.id] = true; });
       var delGrupo = r[0].filter(novedadVisible).slice(0, 8);
       var deComercios = r[1].filter(function (n) { return n.estado === "aprobada" && novedadVisible(n) && activos[n.comercio_id]; }).slice(0, 6);
-      // Todas juntas, sin división entre Grupo Nkt y comercios amigos: las más nuevas primero.
+      // Todas juntas, sin división entre Grupo Nkt y comercios adheridos: las más nuevas primero.
       var cuando = function (n) { return new Date(n.creado || n.enviado_at || n.fila_at || 0).getTime() || 0; };
       setNovedades(delGrupo.concat(deComercios).sort(function (a, b) { return cuando(b) - cuando(a); }));
     });
@@ -1948,7 +1948,7 @@ export function GrupoNkt() {
         );
       });
   // Los tres locales de Grupo Nkt, como una fila de logos: al tocar uno se abre su tarjeta con todo lo que se puede hacer (uno a la vez).
-  // Y, en la misma grilla y sin división, los comercios amigos: se tocan igual y abren su propia tarjeta (uno a la vez entre todos).
+  // Y, en la misma grilla y sin división, los comercios adheridos: se tocan igual y abren su propia tarjeta (uno a la vez entre todos).
   var comercioSel = comercios.find(function (c) { return c.id === localSel; });
   var bLocales = (
     <div>
@@ -2059,7 +2059,7 @@ export function GrupoNkt() {
         <div>
           {bNovedades}
           {bValores}
-          {/* Los comercios amigos también los ve quien todavía no se unió: es lo que le muestra a un comercio (y a un cliente) cómo se ve la red. */}
+          {/* Los comercios adheridos también los ve quien todavía no se unió: es lo que le muestra a un comercio (y a un cliente) cómo se ve la red. */}
           {comercios.length > 0 && <FranjaComercios comercios={comercios} cupon={null} wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} sinCta />}
           {bIngresar}
           <div style={{ marginBottom: 14 }}>{bSumarse}</div>

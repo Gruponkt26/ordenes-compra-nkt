@@ -11,7 +11,7 @@ var esOpinion = new URLSearchParams(window.location.search).has("opinar");
 // La página pública de Grupo Nkt (locales, pedidos por WhatsApp y comunidad) también se abre sin usuario ni clave.
 var esGrupo = /^\/grupo(\/|$)/.test(window.location.pathname) || new URLSearchParams(window.location.search).has("grupo");
 
-// El portal de los comercios amigos (/comercio/?c=...&k=...) también se abre sin usuario ni clave: entra con su link privado.
+// El portal de los comercios adheridos (/comercio/?c=...&k=...) también se abre sin usuario ni clave: entra con su link privado.
 var esComercio = /^\/comercio(\/|$)/.test(window.location.pathname);
 
 ReactDOM.createRoot(document.getElementById("root")).render(

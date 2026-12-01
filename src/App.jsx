@@ -15972,9 +15972,9 @@ function PanelNovedades(p){
   var [cambiandoPlan,setCambiandoPlan]=useState(false);
   var [mesSaldar,setMesSaldar]=useState(null);   // mes de la tarjeta "Saldar dependencias"
   var [tabNov,setTabNov]=useState("plata"); // plata | socios | deudas | venc | resultados | personal | operacion
-  // Reclamos nuevos que mandaron los socios sobre los comercios amigos (se leen una vez al abrir Novedades).
+  // Reclamos nuevos que mandaron los socios sobre los comercios adheridos (se leen una vez al abrir Novedades).
   var [reclamosNuevos,setReclamosNuevos]=useState(0);
-  var [comPend,setComPend]=useState({cambios:0,novedades:0,altas:0,premios:0});   // lo que mandaron los comercios amigos y espera aprobación
+  var [comPend,setComPend]=useState({cambios:0,novedades:0,altas:0,premios:0});   // lo que mandaron los comercios adheridos y espera aprobación
   useEffect(function(){
     var vivo=true;
     cargarReclamos().then(function(l){ if(vivo)setReclamosNuevos((l||[]).filter(function(r){return r.estado==="nuevo";}).length); });
@@ -16509,10 +16509,10 @@ function PanelNovedades(p){
             txt:"Egreso de caja en "+(l?l.nombre:c.local)+" ("+fmtDate(c.fecha)+") — "+fmt(parseFloat(c.egresos_diarios))+(c.egresos_nota?" · "+c.egresos_nota:"")});
         });
         if(comPend.altas>0)avisos.push({rojo:false,txt:comPend.altas+(comPend.altas===1?" comercio nuevo pidió sumarse":" comercios nuevos pidieron sumarse")+" a la comunidad",ir:p.irComunidad});
-        if(comPend.cambios>0)avisos.push({rojo:false,txt:comPend.cambios+(comPend.cambios===1?" comercio amigo mandó cambios":" comercios amigos mandaron cambios")+" de su tarjeta para aprobar",ir:p.irComunidad});
-        if(comPend.premios>0)avisos.push({rojo:false,txt:comPend.premios+(comPend.premios===1?" premio ofrecido":" premios ofrecidos")+" por comercios amigos para el sorteo, para aprobar",ir:p.irComunidad});
-        if(comPend.novedades>0)avisos.push({rojo:false,txt:comPend.novedades+(comPend.novedades===1?" novedad":" novedades")+" de comercios amigos para aprobar",ir:p.irComunidad});
-        if(reclamosNuevos>0)avisos.push({rojo:true,txt:reclamosNuevos+(reclamosNuevos===1?" reclamo nuevo":" reclamos nuevos")+" de socios sobre comercios amigos — hay que revisarlo",ir:p.irComunidad});
+        if(comPend.cambios>0)avisos.push({rojo:false,txt:comPend.cambios+(comPend.cambios===1?" comercio adherido mandó cambios":" comercios adheridos mandaron cambios")+" de su tarjeta para aprobar",ir:p.irComunidad});
+        if(comPend.premios>0)avisos.push({rojo:false,txt:comPend.premios+(comPend.premios===1?" premio ofrecido":" premios ofrecidos")+" por comercios adheridos para el sorteo, para aprobar",ir:p.irComunidad});
+        if(comPend.novedades>0)avisos.push({rojo:false,txt:comPend.novedades+(comPend.novedades===1?" novedad":" novedades")+" de comercios adheridos para aprobar",ir:p.irComunidad});
+        if(reclamosNuevos>0)avisos.push({rojo:true,txt:reclamosNuevos+(reclamosNuevos===1?" reclamo nuevo":" reclamos nuevos")+" de socios sobre comercios adheridos — hay que revisarlo",ir:p.irComunidad});
         if(faltanCerrar.length>0)avisos.push({txt:(faltanCerrar.length===1?"Anoche no cerró ":"Anoche no cerraron ")+faltanCerrar.map(function(l){return l.nombre;}).join(", ")+" ("+fmtDate(ayer)+")",rojo:true});
         // Un mismo celular que ficha por dos personas distintas: alguien está fichando por otro.
         (function(){

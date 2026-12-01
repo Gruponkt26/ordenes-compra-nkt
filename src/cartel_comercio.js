@@ -1,4 +1,4 @@
-// Cartel de mostrador de un comercio amigo (A4 vertical): «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre, su promo vigente y un QR
+// Cartel de mostrador de un comercio adherido (A4 vertical): «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre, su promo vigente y un QR
 // que lleva a la comunidad. El QR trae el id del comercio (/grupo/?de=<id>) para contar cuántos socios nuevos trajo cada uno.
 import QRCode from "qrcode";
 import { promoVigente } from "./grupo.jsx";

@@ -1,6 +1,6 @@
-// Portal de los comercios amigos de la comunidad (/comercio/?c=ID&k=CODIGO).
+// Portal de los comercios adheridos de la comunidad (/comercio/?c=ID&k=CODIGO).
 // El comercio entra con su link privado, completa su información y sus promos, y manda los cambios a revisión:
-// no se publican hasta que administración los aprueba (Administración → Comunidad → Comercios amigos).
+// no se publican hasta que administración los aprueba (Administración → Comunidad → Comercios adheridos).
 import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
@@ -334,7 +334,7 @@ export default function PortalComercio() {
           <div>
             <div style={{ ...tarj, borderColor: nMes > 0 ? "#3A7D4488" : "#D4A01788", background: nMes > 0 ? "#0F1A10" : "#16120A" }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>🎁 Tu compromiso: un premio por mes</div>
-              <div style={{ fontSize: 13, color: "#B8B8B8", lineHeight: 1.5, marginTop: 4 }}>Parte de ser comercio amigo es aportar <b style={{ color: "#F0EDE8" }}>al menos un premio por mes</b> para el sorteo de la comunidad. Los socios ganan tickets al opinar y al usar su cupón, y los suman al sorteo que prefieran: es una vitrina más para tu comercio.</div>
+              <div style={{ fontSize: 13, color: "#B8B8B8", lineHeight: 1.5, marginTop: 4 }}>Parte de ser comercio adherido es aportar <b style={{ color: "#F0EDE8" }}>al menos un premio por mes</b> para el sorteo de la comunidad. Los socios ganan tickets al opinar y al usar su cupón, y los suman al sorteo que prefieran: es una vitrina más para tu comercio.</div>
               <div style={{ marginTop: 8, fontSize: 13.5, fontWeight: 800, color: nMes > 0 ? "#9FE0AA" : "#E5C467" }}>{nMes > 0 ? "✓ Este mes ya ofreciste " + nMes + " premio" + (nMes === 1 ? "" : "s") + "." : "⚠️ Este mes todavía no ofreciste ningún premio."}</div>
               {!ticketsOn && <div style={{ fontSize: 11.5, color: "#8C8C8C", marginTop: 6, lineHeight: 1.45 }}>Los sorteos todavía no arrancaron: lo que ofrezcas queda listo para cuando la comunidad los active.</div>}
             </div>

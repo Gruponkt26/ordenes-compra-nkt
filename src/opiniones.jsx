@@ -208,7 +208,7 @@ export function Opinar() {
     var tit = { fontFamily: "'Playfair Display',serif", fontSize: 18, fontWeight: 800, color: "#D4A017" };
     var inpS = { width: "100%", boxSizing: "border-box", padding: "11px 13px", borderRadius: 10, border: "1px solid #2A2A2A", background: "#0D0D0D", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 15, marginBottom: 8 };
     var btn = { width: "100%", padding: "14px", borderRadius: 12, border: "none", background: "#C1440E", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 15, fontWeight: 800, cursor: "pointer" };
-    var beneficios = <div style={{ fontSize: 13, color: "#C8C8C8", lineHeight: 1.6, marginTop: 12 }}>Cada compra en cualquiera de los comercios que son parte va a tener beneficios si sos parte de la comunidad. ¡Mostrá tu cupón en caja!</div>;
+    var beneficios = <div style={{ fontSize: 13, color: "#C8C8C8", lineHeight: 1.6, marginTop: 12 }}>Cada compra en cualquiera de los comercios adheridos va a tener beneficios si sos parte de la comunidad. ¡Mostrá tu cupón en caja!</div>;
     var consentimiento = <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.5, marginTop: 8 }}>Al unirme acepto que la Comunidad PA Gastronómica me escriba por WhatsApp con novedades y beneficios. Puedo pedir que me saquen de la lista cuando quiera.</div>;
     var irPortal = (
       <div style={{ marginTop: 14 }}>

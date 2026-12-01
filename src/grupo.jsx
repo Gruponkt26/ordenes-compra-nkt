@@ -1228,7 +1228,7 @@ function PanelComerciosRed(props) {
               <div style={{ fontSize: 12.5, fontWeight: 800, color: "#E5C467", marginBottom: 6 }}>📣 Novedades de comercios para aprobar ({novs.filter(function (n) { return n.estado === "pendiente"; }).length})</div>
               {novs.filter(function (n) { return n.estado === "pendiente"; }).map(function (n) { return (
                 <div key={n.id} style={{ borderTop: "1px solid #1E1A10", padding: "8px 0" }}>
-                  <div style={{ fontSize: 11.5, color: "#8FD1E6", fontWeight: 700 }}>🤝 {n.comercio_nombre}{n.hasta ? " · hasta el " + fechaCorta(n.hasta) : ""}</div>
+                  <div style={{ fontSize: 11.5, color: "#8FD1E6", fontWeight: 700 }}>🤝 {n.comercio_nombre}{n.repetir ? " · 🔁 se repite cada semana" : (n.hasta ? " · hasta el " + fechaCorta(n.hasta) : "")}{n.extra ? " · 💲 novedad extra ($8.000)" : ""}</div>
                   <div style={{ fontSize: 14, fontWeight: 800, color: "#F0EDE8", marginTop: 2 }}>{n.titulo}</div>
                   <div style={{ fontSize: 12.5, color: "#C8C8C8", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{n.texto}</div>
                   {n.foto_url && <img src={n.foto_url} alt="" style={{ marginTop: 6, maxWidth: "100%", maxHeight: 180, borderRadius: 8 }} />}
@@ -1413,6 +1413,8 @@ export async function cargarNovedadesComercios() {
 function novedadVisible(n) {
   // La fecha de hoy es la local (Argentina), no la UTC: con la UTC, pasadas las 21 h una novedad que vence hoy desaparecía antes de tiempo.
   var h = new Date(), hoy = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0");
+  // Una novedad de comercio con «Repetir novedad semanal» activado se sigue mostrando semana tras semana, hasta que el comercio la desactive.
+  if (n.repetir && n.estado === "aprobada") return n.activa !== false;
   return n.activa !== false && (!n.hasta || n.hasta >= hoy);
 }
 

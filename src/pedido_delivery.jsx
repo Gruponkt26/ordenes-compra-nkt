@@ -254,11 +254,11 @@ export function PedirDelivery(props) {
                 <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 800, color: e.color, margin: "6px 0" }}>{estado && estado.estado === "nuevo" && !despacho ? "¡Pedido enviado!" : e.titulo}</div>
                 {estado && estado.estado === "nuevo" && !despacho && <div style={{ fontSize: 14, color: "#C8C8C8", marginBottom: 6 }}>{e.titulo}</div>}
                 {e.detalle && <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.5 }}>{e.detalle}</div>}
-                <div style={{ fontSize: 12, color: "#8C8C8C", marginTop: 10, lineHeight: 1.5 }}>Podés cerrar esta pantalla: en la portada de Grupo Nkt vas a ver cómo va tu pedido, y se actualiza sola.</div>
+                <div style={{ fontSize: 12, color: "#8C8C8C", marginTop: 10, lineHeight: 1.5 }}>Podés cerrar esta pantalla: en la portada de la Comunidad PA Gastronómica vas a ver cómo va tu pedido, y se actualiza sola.</div>
               </div>;
             })()}
             <div style={{ fontSize: 13, color: "#8C8C8C", margin: "14px 0 4px" }}>Total productos: <b style={{ color: "#F0EDE8" }}>{pesos((estado || {}).total || 0)}</b> · {((estado || {}).medio === "transferencia") ? "Transferencia" : "Efectivo al recibir"}</div>
-            <button onClick={cerrar} style={{ marginTop: 16, background: "#161616", border: "1px solid #2A2A2A", color: "#F0EDE8", borderRadius: 10, padding: "12px 22px", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Volver a Grupo Nkt</button>
+            <button onClick={cerrar} style={{ marginTop: 16, background: "#161616", border: "1px solid #2A2A2A", color: "#F0EDE8", borderRadius: 10, padding: "12px 22px", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Volver a la comunidad</button>
           </div>
         )}
       </div>

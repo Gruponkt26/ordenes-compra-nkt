@@ -3261,7 +3261,7 @@ function PautasComunidad(){
   var [abierto,setAbierto]=useState(true);
   var bloques=[
     {t:"🌐 Qué es la comunidad",l:[
-      "Grupo Nkt es la comunidad de clientes de los 3 locales: El Bodegón, Kusama y Colantonio's. Los clientes se suman con un QR único (el mismo en los 3 locales) y reciben un cupón de descuento.",
+      "La Comunidad PA Gastronómica reúne a los clientes de los 3 locales (El Bodegón, Kusama y Colantonio's) y a los comercios adheridos. Los clientes se suman con un QR único (el mismo en los 3 locales) y reciben un cupón de descuento.",
       "El cupón se puede canjear en cualquiera de los 3 locales, no solo en el que se sumó el cliente."]},
     {t:"📲 Cómo sumar a un cliente (ingreso)",l:[
       "En tu inicio entrá a «Comunidad». Más abajo del cuadro de canje está el «QR para sumar clientes». Tocá «Mostrar en pantalla grande» y dejá que el cliente lo escanee con la cámara de su celular.",

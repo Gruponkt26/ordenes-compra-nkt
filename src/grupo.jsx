@@ -2026,7 +2026,10 @@ export function GrupoNkt() {
     <div style={fondo}><div style={caja}>
       {modoPrueba && <div style={{ background: "#2A1A00", border: "1px solid #E0914A", color: "#E0914A", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, textAlign: "center", marginBottom: 14 }}>🧪 Modo prueba: lo que cargues acá no cuenta y lo podés borrar desde el panel.</div>}
       <div style={{ textAlign: "center", marginBottom: 22 }}>
-        <img src="/pa-perfil.png" alt="Comunidad PA Gastronómica" style={{ width: 112, height: 112, borderRadius: 24, display: "block", margin: "0 auto 8px" }} />
+        {/* Medalla redonda: se recorta el logo en círculo y se acerca un poco para que el anillo bordó llegue casi al borde. */}
+        <div style={{ width: 96, height: 96, borderRadius: "50%", overflow: "hidden", margin: "0 auto 10px", background: "#F5ECDA", boxShadow: "0 0 0 2px #F5ECDA55, 0 4px 18px rgba(0,0,0,0.5)" }}>
+          <img src="/pa-perfil.png" alt="Comunidad PA Gastronómica" style={{ width: "100%", height: "100%", display: "block", transform: "scale(1.2)" }} />
+        </div>
         <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6, color: "#F0EDE8" }}>Comunidad PA Gastronómica</div>
         <div style={{ fontSize: 14, color: "#B8B8B8", marginTop: 4, lineHeight: 1.5 }}>{cfg.frase || "Tus lugares en Punta Alta"}</div>
       </div>

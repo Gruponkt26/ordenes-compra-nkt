@@ -1,6 +1,7 @@
 // Placa para redes de un comercio adherido: «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre y su promo vigente.
 // Se dibuja en un canvas con lo que el comercio ya cargó en su portal, y se baja como imagen PNG lista para publicar.
 import { promoVigente } from "./grupo.jsx";
+import QRCode from "qrcode";
 
 export var FUENTE = "Jost, Futura, 'Century Gothic', 'Trebuchet MS', sans-serif";
 
@@ -43,7 +44,7 @@ export function parrafo(ctx, texto, x, y, ancho, alto, maxLineas) {
   return lineas.length;
 }
 
-function dibujar(c, alto, logoNkt, logoCom) {
+function dibujar(c, alto, logoNkt, logoCom, qr) {
   var W = 1080, H = alto, vert = alto > 1200;
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   var ctx = cv.getContext("2d");
@@ -68,7 +69,7 @@ function dibujar(c, alto, logoNkt, logoCom) {
   ctx.fillStyle = "#7A1422"; ctx.fillText("PA Gastronómica", 76, y + (vert ? 228 : 204));
   y += vert ? 330 : 270;
   // el comercio: logo + nombre
-  var lado = vert ? 220 : 170;
+  var lado = vert ? 220 : (qr ? 140 : 170);
   rect(ctx, 76, y, lado, lado, 36); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#e3dccd"; ctx.stroke();
   if (logoCom) {
     var k = Math.min((lado - 28) / logoCom.width, (lado - 28) / logoCom.height), w = logoCom.width * k, h = logoCom.height * k;
@@ -80,36 +81,59 @@ function dibujar(c, alto, logoNkt, logoCom) {
   ctx.fillStyle = "#1d1a16"; ctx.font = "800 " + (vert ? 64 : 56) + "px " + FUENTE;
   var n = parrafo(ctx, c.nombre || "Mi comercio", 76 + lado + 36, y + (vert ? 90 : 78), W - 76 - (76 + lado + 36), vert ? 72 : 62, 2);
   if (c.direccion) { ctx.fillStyle = "#6b6256"; ctx.font = "500 30px " + FUENTE; parrafo(ctx, c.direccion, 76 + lado + 36, y + (vert ? 90 : 78) + (n > 1 ? (vert ? 72 : 62) : 0) + 52, W - 76 - (76 + lado + 36), 38, 1); }
-  y += lado + (vert ? 70 : 52);
+  y += lado + (vert ? 70 : (qr ? 36 : 52));
   // promo vigente
   var promo = promoVigente(c);
-  var cajaH = vert ? 190 : 150;
+  var cajaH = vert ? 190 : (qr ? 130 : 150);
   rect(ctx, 76, y, W - 152, cajaH, 30); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
   ctx.textAlign = "center";
-  ctx.fillStyle = "#6b6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Mostrá tu cupón de socio y llevate", W / 2, y + (vert ? 62 : 48));
+  ctx.fillStyle = "#6b6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Mostrá tu cupón de socio y llevate", W / 2, y + (vert ? 62 : (qr ? 42 : 48)));
   ctx.fillStyle = "#1d1a16"; ctx.font = "800 " + (promo.length > 22 ? 46 : 60) + "px " + FUENTE;
-  parrafo(ctx, promo || "un beneficio exclusivo", W / 2, y + (vert ? 140 : 112), W - 220, 56, 1);
+  parrafo(ctx, promo || "un beneficio exclusivo", W / 2, y + (vert ? 140 : (qr ? 98 : 112)), W - 220, 56, 1);
   ctx.textAlign = "left";
   // pie
-  var pie = H - (vert ? 110 : 64);
-  ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Sumate a la comunidad", W / 2, pie - 56);
-  ctx.fillStyle = "#7A1422"; ctx.font = "800 34px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, pie - 12);
-  ctx.fillStyle = "#6b6256"; ctx.font = "500 26px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", W / 2, pie + 30);
-  ctx.textAlign = "left";
+  if (qr && vert) {
+    // Historia: el QR grande y centrado, con el texto de invitación arriba y la dirección abajo.
+    var qv = 320, qxv = (W - qv) / 2, qyv = H - 60 - 120 - qv;
+    ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 46px " + FUENTE; ctx.fillText("Escaneá y sumate a la comunidad", W / 2, qyv - 30);
+    rect(ctx, qxv - 20, qyv - 6, qv + 40, qv + 40, 30); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#e3dccd"; ctx.stroke();
+    ctx.drawImage(qr, qxv, qyv + 14, qv, qv);
+    ctx.fillStyle = "#7A1422"; ctx.font = "800 32px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, qyv + qv + 80);
+    ctx.fillStyle = "#6b6256"; ctx.font = "500 26px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", W / 2, qyv + qv + 120);
+    ctx.textAlign = "left";
+  } else if (qr) {
+    // Post: el QR a la derecha y el texto de invitación a la izquierda.
+    var qb = 168, qxb = W - 76 - qb, qyb = H - 40 - qb;
+    rect(ctx, qxb, qyb, qb, qb, 24); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#e3dccd"; ctx.stroke();
+    ctx.drawImage(qr, qxb + 10, qyb + 10, qb - 20, qb - 20);
+    ctx.textAlign = "left"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Escaneá y sumate", 76, qyb + 52);
+    ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("a la comunidad", 76, qyb + 96);
+    ctx.fillStyle = "#7A1422"; ctx.font = "800 28px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", 76, qyb + 138);
+    ctx.fillStyle = "#6b6256"; ctx.font = "500 24px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", 76, qyb + 168);
+  } else {
+    var pie = H - (vert ? 110 : 64);
+    ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Sumate a la comunidad", W / 2, pie - 56);
+    ctx.fillStyle = "#7A1422"; ctx.font = "800 34px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, pie - 12);
+    ctx.fillStyle = "#6b6256"; ctx.font = "500 26px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", W / 2, pie + 30);
+    ctx.textAlign = "left";
+  }
   return cv;
 }
 
 export function aBlob(cv) { return new Promise(function (res, rej) { try { cv.toBlob(function (b) { b ? res(b) : rej(new Error("sin imagen")); }, "image/png"); } catch (e) { rej(e); } }); }
 
 // formato: "post" (1080×1080) o "historia" (1080×1920). Baja el PNG.
-export async function descargarPlaca(c, formato) {
+export async function descargarPlaca(c, formato, id) {
   var alto = formato === "historia" ? 1920 : 1080;
   await cargarFuente();
+  // El QR lleva a la comunidad con el id del comercio: así se cuentan los socios que trajo (igual que el cartel de mostrador).
+  var qr = null;
+  if (id) { try { qr = await cargarImagen(await QRCode.toDataURL(window.location.origin + "/grupo/?de=" + encodeURIComponent(id), { margin: 1, width: 660, errorCorrectionLevel: "M" }), false); } catch (e) { qr = null; } }
   var nkt = await cargarImagen("/pa-192.png", false);
   var logo = c.logo ? await cargarImagen(c.logo, true) : null;
   var blob;
-  try { blob = await aBlob(dibujar(c, alto, nkt, logo)); }
-  catch (e) { blob = await aBlob(dibujar(c, alto, nkt, null)); }   // si el logo no deja exportar la imagen, va sin logo
+  try { blob = await aBlob(dibujar(c, alto, nkt, logo, qr)); }
+  catch (e) { blob = await aBlob(dibujar(c, alto, nkt, null, qr)); }   // si el logo no deja exportar la imagen, va sin logo
   var nombre = "placa-" + String(c.nombre || "comercio").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + (formato === "historia" ? "historia" : "post") + ".png";
   var url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();

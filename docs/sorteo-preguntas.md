@@ -1,11 +1,11 @@
 # Sorteos con tickets · preguntas para el abogado
 
 ## Qué se quiere hacer (versión actual)
-La Comunidad Grupo Nkt reúne a los clientes de El Bodegón, Kusama y Colantonio's, y a comercios amigos de Punta Alta. Cada socio tiene un cupón de beneficios. Se agrega un sistema de **tickets y sorteos**:
+La Comunidad PA Gastronómica reúne a los clientes de El Bodegón, Kusama y Colantonio's, y a comercios adheridos de Punta Alta. Cada socio tiene un cupón de beneficios. Se agrega un sistema de **tickets y sorteos**:
 
-1. **Cómo se ganan tickets.** El socio recibe una «raspadita» (un juego de deslizar que se resuelve por azar y da 1, 2 o 5 tickets: 60 %, 30 % y 10 %) cada vez que **deja una opinión** en un local (una por local y por día) y cada vez que **canjea su cupón** (en uno de los locales o en un comercio amigo; una por cupón). Además, un **regalo de bienvenida** de 1 ticket fijo al sumarse. El ticket se da por opinar, sea buena o mala la opinión.
-2. **Los sorteos.** Hay varios sorteos a la vez, cada uno con su premio, su fecha y su dueño (un local de Grupo Nkt o un comercio amigo). **El socio elige a qué sorteo suma sus tickets**, hasta la fecha del sorteo; los tickets sumados a un sorteo no se pueden pasar a otro. Cada ticket es una chance. El sorteo lo hace administración desde la app (con el generador aleatorio del navegador), queda registrado, se avisa al ganador por WhatsApp y se publica su nombre y la inicial del apellido.
-3. **Los premios.** Los aportan los comercios amigos (se les pide **al menos un premio por mes**; lo ofrecen desde su portal y Grupo Nkt lo aprueba) y los propios locales del grupo.
+1. **Cómo se ganan tickets.** El socio recibe una «raspadita» (un juego de deslizar que se resuelve por azar y da 1, 2 o 5 tickets: 60 %, 30 % y 10 %) cada vez que **deja una opinión** en un local (una por local y por día) y cada vez que **canjea su cupón** (en uno de los locales o en un comercio adherido; una por cupón). Además, un **regalo de bienvenida** de 1 ticket fijo al sumarse. El ticket se da por opinar, sea buena o mala la opinión.
+2. **Los sorteos.** Hay varios sorteos a la vez, cada uno con su premio, su fecha y su dueño (un local de Grupo Nkt o un comercio adherido). **El socio elige a qué sorteo suma sus tickets**, hasta la fecha del sorteo; los tickets sumados a un sorteo no se pueden pasar a otro. Cada ticket es una chance. El sorteo lo hace administración desde la app (con el generador aleatorio del navegador), queda registrado, se avisa al ganador por WhatsApp y se publica su nombre y la inicial del apellido.
+3. **Los premios.** Los aportan los comercios adheridos (se les pide **al menos un premio por mes**; lo ofrecen desde su portal y Grupo Nkt lo aprueba) y los propios locales del grupo.
 4. **Quién participa.** Solo socios de la comunidad, que se anotan con nombre, apellido y WhatsApp (el WhatsApp no se verifica). Los empleados no participan.
 
 Ojo con un punto central: **ganar tickets por canjear el cupón supone una compra** (el cupón se usa al comprar). Participar solo por opinar no exige comprar.
@@ -30,7 +30,7 @@ La función está **apagada** en la app hasta tener el visto bueno.
 13. ¿Se puede cambiar un sorteo o su fecha una vez que los socios sumaron tickets?
 
 ## Premios que ponen los comercios
-14. Si un comercio amigo aporta el premio, ¿qué responsabilidad tiene Grupo Nkt y cuál el comercio (calidad, entrega, vencimiento, condiciones)?
+14. Si un comercio adherido aporta el premio, ¿qué responsabilidad tiene Grupo Nkt y cuál el comercio (calidad, entrega, vencimiento, condiciones)?
 15. Los comercios aceptan en su portal una pauta que les pide **al menos un premio por mes**. ¿Alcanza con eso o hace falta un acuerdo escrito con cada comercio por el premio que aporta?
 16. ¿Hay que informar o tributar algo por los premios entregados (Grupo Nkt, el comercio o el ganador)?
 17. Si un comercio no cumple con su premio, ¿qué puede hacer Grupo Nkt (pausar su tarjeta, reponer el premio)?

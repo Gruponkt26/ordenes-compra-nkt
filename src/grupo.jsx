@@ -1291,7 +1291,7 @@ function PanelComerciosRed(props) {
                 <div style={{ marginTop: 8 }}>
                   <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>Para mandar a los comercios que quieren sumarse. La propuesta va cuando ya mostraron interés; las placas, en redes y mensajes.</div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[["/material/Propuesta-Comunidad-Grupo-Nkt.pdf", "📄 Propuesta (PDF)", "Propuesta-Comunidad-Grupo-Nkt.pdf"], ["/material/placa-comercios-cuadrada.png", "🖼️ Placa cuadrada", "placa-comercios-cuadrada.png"], ["/material/placa-comercios-historia.png", "📱 Placa para historias", "placa-comercios-historia.png"]].map(function (a) {
+                    {[["/material/Propuesta-Comunidad-PA-Gastronomica.pdf", "📄 Propuesta (PDF)", "Propuesta-Comunidad-PA-Gastronomica.pdf"], ["/material/placa-comercios-cuadrada.png", "🖼️ Placa cuadrada", "placa-comercios-cuadrada.png"], ["/material/placa-comercios-historia.png", "📱 Placa para historias", "placa-comercios-historia.png"]].map(function (a) {
                       return <a key={a[0]} href={a[0]} download={a[2]} target="_blank" rel="noreferrer" style={{ padding: "9px 13px", borderRadius: 8, border: "1px solid #3A7D4488", background: "#3A7D4422", color: "#8FD19A", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>{a[1]}</a>;
                     })}
                   </div>

@@ -2364,7 +2364,8 @@ export function MovimientoComunidad(props) {
   var [datos, setDatos] = useState(null);
   var [per, setPer] = useState("mes");
   var [verBajas, setVerBajas] = useState(false);   // la lista de quiénes se fueron en el período elegido
-  useEffect(function () { Promise.all([leerAmbito("comunidad"), leerAmbito("comunidad_baja")]).then(function (r) { setDatos({ miembros: r[0], bajas: r[1] }); }); }, []);
+  var [coms, setComs] = useState([]);   // los comercios adheridos, para mostrar cuántos socios sumó cada uno
+  useEffect(function () { Promise.all([leerAmbito("comunidad"), leerAmbito("comunidad_baja")]).then(function (r) { setDatos({ miembros: r[0], bajas: r[1] }); }); cargarComercios(true).then(setComs); }, []);
   var hoy = diaAR(new Date().toISOString());
   var hace7 = diaAR(new Date(Date.now() - 6 * 86400000).toISOString());
   function enPeriodo(d) {
@@ -2422,6 +2423,34 @@ export function MovimientoComunidad(props) {
           })}
         </tbody>
       </table>
+      {datos && (function () {
+        // Socios que se sumaron escaneando el QR de un comercio adherido (su registro guarda el comercio de origen).
+        var viaCom = miembros.filter(function (m) { return /^com_/.test(String(m.origen || "")); });
+        var porCom = {};
+        viaCom.forEach(function (m) { var o = porCom[m.origen] = porCom[m.origen] || { total: 0, per: 0 }; o.total++; if (per === "total" || enPeriodo(diaAR(m.fecha))) o.per++; });
+        var filasC = coms.map(function (c) { var o = porCom[c.id] || { total: 0, per: 0 }; return { id: c.id, nombre: c.nombre, color: c.color || "#1A6B8A", total: o.total, per: o.per }; });
+        Object.keys(porCom).forEach(function (id) { if (!coms.some(function (c) { return c.id === id; })) filasC.push({ id: id, nombre: "Comercio que ya no está", color: "#6E6E6E", total: porCom[id].total, per: porCom[id].per }); });
+        filasC.sort(function (a, b) { return b.per - a.per || b.total - a.total || String(a.nombre).localeCompare(String(b.nombre)); });
+        var totPer = filasC.reduce(function (a, x) { return a + x.per; }, 0);
+        if (!filasC.length) return null;
+        return (
+          <div style={{ marginTop: 10, borderTop: "2px solid #222", paddingTop: 9 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#8FD1E6" }}>🤝 Socios que sumaron los comercios adheridos</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#8FD1E6" }}>{per === "total" ? viaCom.length + " en total" : totPer + " " + (per === "hoy" ? "hoy" : per === "semana" ? "en 7 días" : "este mes") + " · " + viaCom.length + " en total"}</div>
+            </div>
+            {filasC.map(function (f) {
+              return (
+                <div key={f.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderTop: "1px solid #161616", fontSize: 12.5 }}>
+                  <span style={{ color: f.color, fontWeight: 700, filter: "brightness(1.25)", minWidth: 0 }}>{f.nombre}</span>
+                  <span style={{ color: "#F0EDE8", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}><b>{f.per}</b>{per === "total" ? "" : <span style={{ color: "#6E6E6E" }}> · {f.total} en total</span>}</span>
+                </div>
+              );
+            })}
+            <div style={{ fontSize: 9.5, color: "#6E6E6E", marginTop: 5, lineHeight: 1.4 }}>Son los que se sumaron con el QR del cartel o de la placa de cada comercio. Ya están incluidos en las columnas de arriba (por el local que eligieron).</div>
+          </div>
+        );
+      })()}
       {(function () {
         var lista = bajas.filter(function (b) { return enPeriodo(diaAR(b.fecha)); }).sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
         if (!datos) return null;

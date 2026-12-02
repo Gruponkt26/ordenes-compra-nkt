@@ -2407,7 +2407,7 @@ export function MovimientoComunidad(props) {
         <thead>
           <tr>
             <th style={{ ...th, textAlign: "left", width: "25%" }}></th>
-            {cols.map(function (c) { return <th key={c.id || "sin"} style={{ ...th, color: c.l.color, fontWeight: 800 }}><div style={{ fontSize: 14, letterSpacing: 0 }}>{c.l.emoji}</div>{String(c.l.nombre || "").replace(/^El /, "").replace(" Nkt", "").replace("'s", "").toUpperCase().slice(0, 11)}</th>; })}
+            {cols.map(function (c) { return <th key={c.id || "sin"} style={{ ...th, color: c.l.color, fontWeight: 800 }}><div style={{ fontSize: 14, letterSpacing: 0 }}>{c.l.emoji}</div><div style={{ fontSize: "clamp(7.5px,2.4vw,9.5px)", letterSpacing: 0, lineHeight: 1.15, overflow: "hidden" }}>{c.id === "l3" ? "COLANT." : String(c.l.nombre || "").replace(/^El /, "").replace(" Nkt", "").replace("'s", "").toUpperCase()}</div></th>; })}
             <th style={{ ...th, color: "#F0EDE8", fontWeight: 800 }}><div style={{ fontSize: 14, letterSpacing: 0 }}>∑</div>TOTAL</th>
           </tr>
         </thead>
@@ -2713,6 +2713,7 @@ export function PanelComunidad() {
     .filter(function (f) { return f.id !== "" || f.s.miembros > 0; });
   var totalResumen = statsDe(reales);
   var porLocalCom = LOCALES_GRUPO.map(function (l) { return { l: l, n: reales.filter(function (m) { return m.fav === l.id; }).length }; });
+  var sinLocalCom = reales.filter(function (m) { return !LOCALES_GRUPO.some(function (l) { return l.id === m.fav; }); }).length;   // no eligieron local: para que el detalle sume el total
 
   return (
     <div>
@@ -2730,6 +2731,7 @@ export function PanelComunidad() {
         <div style={{ fontSize: 12.5, color: "#C8C8C8", marginTop: 2 }}>{miembros === null ? "Cargando…" : (reales.length === 1 ? "cliente sumado" : "clientes sumados")}{pruebas.length > 0 ? " · (+ " + pruebas.length + " de prueba, que no cuentan)" : ""}</div>
         {miembros && reales.length > 0 && <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginTop: 10, fontSize: 12.5, color: "#B8B8B8" }}>
           {porLocalCom.map(function (x) { return <span key={x.l.id}>{x.l.emoji} {x.l.nombre}: <b style={{ color: "#F0EDE8" }}>{x.n}</b></span>; })}
+          {sinLocalCom > 0 && <span>❔ Sin local: <b style={{ color: "#F0EDE8" }}>{sinLocalCom}</b></span>}
         </div>}
       </div>
       <div style={tarjeta}>

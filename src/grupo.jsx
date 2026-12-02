@@ -178,6 +178,15 @@ function recordarOrigenDeUrl() {
   try { var d = new URLSearchParams(window.location.search).get("de") || ""; if (/^com_[A-Za-z0-9_]+$/.test(d)) localStorage.setItem("nkt_de", d); } catch (e) {}
 }
 // Socios que se sumaron por el QR de cada comercio: {comercio_id: {total, mes}} (sin pruebas).
+// Cuántos socios tiene la comunidad en total (sin los de prueba). Solo pide el conteo a la base, no baja los datos de nadie.
+export async function contarSociosComunidad() {
+  try {
+    var r = await fetch(SURL + "/rest/v1/pautas?ambito=eq.comunidad&texto=not.like." + encodeURIComponent('*"prueba":1*') + "&select=id&limit=1", { headers: { ...SH, "Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0", "Cache-Control": "no-cache" } });
+    var cr = r.headers.get("content-range") || "";
+    var m = /\/(\d+)$/.exec(cr);
+    return m ? parseInt(m[1], 10) : null;
+  } catch (e) { return null; }
+}
 export async function cargarSociosPorComercio() {
   try {
     var patron = encodeURIComponent('*"origen":"com_*');

@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad } from "./grupo.jsx";
 
 var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
@@ -82,6 +82,7 @@ export default function PortalComercio() {
   var [of, setOf] = useState({ premio: "", cond: "", fecha: "" });
   var [enviandoOf, setEnviandoOf] = useState(false);
   var [msgOf, setMsgOf] = useState("");
+  var [totalSocios, setTotalSocios] = useState(null);         // cuántos socios tiene la comunidad en total
   var [sociosQR, setSociosQR] = useState({ total: 0, mes: 0 });   // socios que se sumaron escaneando el QR de este comercio
   var [haciendoCartel, setHaciendoCartel] = useState(false);
   var [haciendoPlaca, setHaciendoPlaca] = useState("");   // "post" | "historia" mientras se arma la imagen
@@ -140,6 +141,7 @@ export default function PortalComercio() {
       if (!base.color) base.color = "#1A6B8A";
       cargarNovedadesComercios().then(function (l) { setNovs(l.filter(function (n) { return n.comercio_id === id; })); });
       cargarSociosPorComercio().then(function (o) { setSociosQR(o[id] || { total: 0, mes: 0 }); });
+      contarSociosComunidad().then(setTotalSocios);
       cargarOfertasPremio().then(function (l) { setOfertas(l); });
       cargarPremios(true).then(setPremiosTodos); cargarSorteos().then(setSorteosHechos); cargarConfigGrupo().then(function (cf) { setTicketsOn(!!cf.ticketsActivo); });
       cargarOpinionesComercios().then(function (l) { setOpiniones(l); });
@@ -418,12 +420,24 @@ export default function PortalComercio() {
         var caja = function (t, v, sub) { return <div style={{ flex: "1 1 120px", background: "#111", border: "1px solid #1E1E1E", borderRadius: 12, padding: "11px 12px" }}><div style={{ fontSize: 10, color: "#8C8C8C", textTransform: "uppercase", letterSpacing: 1 }}>{t}</div><div style={{ fontSize: 26, fontWeight: 800, color: "#F0EDE8", lineHeight: 1.15 }}>{v}</div>{sub && <div style={{ fontSize: 11, color: "#7E7E7E" }}>{sub}</div>}</div>; };
         return (
           <div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+              <div style={{ flex: "1 1 200px", background: "linear-gradient(160deg,#0F2230,#111)", border: "1px solid #1A6B8A88", borderRadius: 14, padding: "13px 14px" }}>
+                <div style={{ fontSize: 11, color: "#8FD1E6", textTransform: "uppercase", letterSpacing: 1, fontWeight: 800 }}>🤝 Socios que sumaste</div>
+                <div style={{ fontSize: 34, fontWeight: 800, color: "#F0EDE8", lineHeight: 1.15, marginTop: 2 }}>{sociosQR.total}<span style={{ fontSize: 13, fontWeight: 600, color: "#8C8C8C" }}> en total</span></div>
+                <div style={{ fontSize: 12.5, color: "#9FD0E0", marginTop: 1 }}>{sociosQR.mes} este mes</div>
+                <div style={{ fontSize: 11.5, color: "#7E7E7E", marginTop: 4, lineHeight: 1.4 }}>Se sumaron con el QR de tu cartel o de tu placa.</div>
+              </div>
+              <div style={{ flex: "1 1 200px", background: "linear-gradient(160deg,#2A1D05,#111)", border: "1px solid #D4A01766", borderRadius: 14, padding: "13px 14px" }}>
+                <div style={{ fontSize: 11, color: "#E5C467", textTransform: "uppercase", letterSpacing: 1, fontWeight: 800 }}>👥 Socios en la comunidad</div>
+                <div style={{ fontSize: 34, fontWeight: 800, color: "#F0EDE8", lineHeight: 1.15, marginTop: 2 }}>{totalSocios === null ? "…" : totalSocios}</div>
+                <div style={{ fontSize: 11.5, color: "#7E7E7E", marginTop: 4, lineHeight: 1.4 }}>{totalSocios > 0 && sociosQR.total > 0 ? "Vos sumaste el " + Math.round(sociosQR.total / totalSocios * 100) + " % de ellos." : "Todos los que ya tienen su cupón."}</div>
+              </div>
+            </div>
             <div style={{ fontSize: 13, color: "#9A9A9A", margin: "0 2px 8px", lineHeight: 1.45 }}>Lo que la Comunidad PA Gastronómica te trajo, en los últimos 30 días.</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               {caja("Canjes", String(r30.canjes), rt.canjes + " en total")}
               {caja("Socios distintos", String(r30.socios), rt.socios + " en total")}
               {caja("Volvieron", String(r30.volvieron), "usaron 2 veces o más")}
-              {caja("Socios con tu QR", String(sociosQR.mes), sociosQR.total + " en total")}
               {caja("Gasto anotado", r30.gasto > 0 ? "$" + Math.round(r30.gasto).toLocaleString("es-AR") : "—", r30.gasto > 0 ? "de los canjes con monto" : "anotalo al canjear")}
             </div>
             <div style={tarj}>

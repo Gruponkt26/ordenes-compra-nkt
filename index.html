@@ -27,6 +27,19 @@
     <script>
       // Si la app no llega a arrancar, que se vea un mensaje con el motivo y no una pantalla vacía.
       (function () {
+        // Un navegador muy viejo (Internet Explorer, o uno que no sabe cargar la app moderna) nunca va a poder abrirla: se avisa enseguida, con lo que hay que hacer.
+        var viejo = /MSIE |Trident\//.test(navigator.userAgent) || !("noModule" in document.createElement("script"));
+        if (viejo) {
+          var cv = document.getElementById("cargando");
+          if (cv) {
+            cv.style.flexDirection = "column";
+            cv.innerHTML = "<div style='font-size:19px;color:#F0EDE8;margin-bottom:10px'>Este navegador es muy viejo para abrir la app</div>" +
+              "<div style='max-width:360px;line-height:1.55'>Abrí este mismo link con <b style='color:#F0EDE8'>Google Chrome</b> (el ícono redondo rojo, amarillo, verde y azul) o con <b style='color:#F0EDE8'>Microsoft Edge</b>.</div>" +
+              "<div style='margin-top:14px;max-width:360px;font-size:12px;color:#8C8C8C'>Copiá este link y pegalo en la barra de arriba de Chrome:</div>" +
+              "<div style='margin-top:6px;max-width:360px;padding:9px 11px;border:1px solid #333;border-radius:8px;font-size:12px;color:#E5C467;word-break:break-all;text-align:left;background:#161616'>" + String(location.href).replace(/</g, "&lt;") + "</div>";
+          }
+          return;
+        }
         var ultimo = "";
         window.addEventListener("error", function (e) { ultimo = (e && e.message) || ultimo; });
         window.addEventListener("unhandledrejection", function (e) { ultimo = String((e && e.reason && e.reason.message) || (e && e.reason) || ultimo); });

@@ -5,9 +5,9 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave, normBono, bonoActivo, cargarBonosComercio } from "./grupo.jsx";
 
-var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
+var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "regalo_qr", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
   "Respeto el beneficio que publico, en las condiciones que publico, a todo socio que muestre su cupón.",
   "Atiendo al socio igual que a cualquier otro cliente.",
@@ -71,6 +71,7 @@ export default function PortalComercio() {
   var [errorNov, setErrorNov] = useState("");
   var [vista, setVista] = useState("tarjeta");               // tarjeta | canje | numeros
   var [codigo, setCodigo] = useState("");
+  var [bonoC, setBonoC] = useState(null);                     // el regalo de bienvenida (REG-XXXX) que se está mirando para entregar
   var [cuponC, setCuponC] = useState(null);                   // el cupón que se está mirando para canjear
   var [msgC, setMsgC] = useState("");
   var [ocupadoC, setOcupadoC] = useState(false);
@@ -197,9 +198,34 @@ export default function PortalComercio() {
   }
 
   // Canje por código escrito, igual que en los locales de Grupo Nkt: el cupón se usa una sola vez y al socio le llega el siguiente.
+  // Un código REG-XXXX es un regalo de bienvenida por sumarse con el QR de este comercio: se entrega y queda usado.
+  function buscarBono(rb) {
+    setOcupadoC(true); setMsgC(""); setCuponC(null); setBonoC(null);
+    leerPauta("bono_" + rb).then(function (b) {
+      setOcupadoC(false);
+      if (!b) setMsgC("No existe un regalo con el código " + rb + ".");
+      else if (b.comercio_id !== id) setMsgC("Ese regalo es de otro comercio.");
+      else setBonoC({ codigo: rb, ...b });
+    });
+  }
+  function entregarBono() {
+    if (!bonoC || !bonoActivo(bonoC)) return;
+    if (!window.confirm("¿Entregar el regalo «" + bonoC.regalo + "» a " + (String(bonoC.nombre || "").split(" ")[0] || "el socio") + "?\n\nDespués no se puede volver a usar.")) return;
+    setOcupadoC(true);
+    leerPauta("bono_" + bonoC.codigo).then(function (fresco) {
+      if (fresco && fresco.estado === "usado") { setOcupadoC(false); setBonoC({ codigo: bonoC.codigo, ...fresco }); setMsgC("Ese regalo ya fue entregado."); return; }
+      var nuevo = { ...bonoC, estado: "usado", usado_at: new Date().toISOString() }; delete nuevo.id;
+      guardarFila("bono_" + bonoC.codigo, "grupo_bono_qr", nuevo).then(function (ok) {
+        setOcupadoC(false);
+        if (!ok) { setMsgC("No se pudo guardar. Probá de nuevo."); return; }
+        setBonoC({ codigo: bonoC.codigo, ...nuevo }); setMsgC("✅ Entregado. Gracias por recibir a un socio nuevo.");
+      });
+    });
+  }
   function buscarCupon() {
+    var rb = normBono(codigo); if (rb) { buscarBono(rb); return; }
     var c = normCodigo(codigo); if (!c) return;
-    setOcupadoC(true); setMsgC(""); setCuponC(null);
+    setOcupadoC(true); setMsgC(""); setCuponC(null); setBonoC(null);
     leerPauta("cupon_" + c).then(function (x) { setOcupadoC(false); if (!x) setMsgC("No existe un cupón con el código " + c + "."); else setCuponC(x); });
   }
   function canjear() {
@@ -319,12 +345,26 @@ export default function PortalComercio() {
       {vista === "canje" && !modoAlta && (
         <div style={tarj}>
           <div style={{ fontSize: 15, fontWeight: 800 }}>🎟️ Canjear cupón de la comunidad</div>
-          <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Pedile al cliente el código que le figura en su celular (por ejemplo NKT-4K7P) y escribilo acá.</div>
+          <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Pedile al cliente el código que le figura en su celular (por ejemplo NKT-4K7P) y escribilo acá. Si es un regalo de bienvenida por sumarse con tu QR, el código empieza con REG-.</div>
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <input value={codigo} onChange={function (e) { setCodigo(e.target.value); }} placeholder="NKT-XXXX" style={{ ...inp, marginBottom: 0, flex: 1, letterSpacing: 2, textTransform: "uppercase", fontSize: 16 }} />
             <button onClick={buscarCupon} disabled={ocupadoC} style={{ padding: "0 18px", borderRadius: 10, border: "none", background: "#1A6B8A", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{ocupadoC ? "…" : "Buscar"}</button>
           </div>
           {msgC && <div style={{ fontSize: 13.5, color: msgC.indexOf("✅") === 0 ? "#8FD19A" : "#F0A090", marginTop: 10, lineHeight: 1.45, fontWeight: 700 }}>{msgC}</div>}
+          {bonoC && (function () {
+            var ok = bonoActivo(bonoC), col = ok ? "#D4A017" : "#E0714A";
+            return (
+              <div style={{ marginTop: 10, border: "1px solid " + col + "88", borderRadius: 12, padding: "12px 14px" }}>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>🎁 Regalo de bienvenida · <span style={{ color: col }}>{ok ? "válido" : bonoC.estado === "usado" ? "ya entregado" : "vencido"}</span></div>
+                <div style={{ fontSize: 12.5, color: "#B8B8B8", marginTop: 4, lineHeight: 1.55 }}>
+                  {String(bonoC.nombre || "").split(" ")[0] || "Socio"} · código {bonoC.codigo} · vence el {new Date(bonoC.vence).toLocaleDateString("es-AR")}
+                  <div style={{ color: "#F0EDE8", fontWeight: 700, marginTop: 4 }}>Le corresponde: {bonoC.regalo}</div>
+                  {bonoC.usado_at && <div>Entregado el {new Date(bonoC.usado_at).toLocaleString("es-AR")}</div>}
+                </div>
+                {ok && <button onClick={entregarBono} disabled={ocupadoC} style={{ width: "100%", marginTop: 10, padding: "13px", borderRadius: 10, border: "none", background: "#8B6A1A", color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>🎁 Entregar regalo</button>}
+              </div>
+            );
+          })()}
           {cuponC && (function () {
             var est = estadoCupon(cuponC), ok = est === "activo", col = ok ? "#4C9A5A" : "#E0714A", promo = promoVigente(pub);
             return (
@@ -514,6 +554,9 @@ export default function PortalComercio() {
         <label style={lbl}>Tu carta: productos y precios (opcional)</label>
         <div style={{ fontSize: 12, color: "#8C8C8C", margin: "-2px 0 8px", lineHeight: 1.45 }}>Los socios la ven dentro de la app, en «Ver la carta». Como el resto de tu tarjeta, la revisa administración antes de publicarla.</div>
         <EditorMenu valor={form.menu} onChange={function (v) { setF("menu", v); }} inp={inp} />
+        <label style={lbl}>🎁 Regalo para quien se suma con tu QR (opcional)</label>
+        <div style={{ fontSize: 12, color: "#8C8C8C", margin: "-2px 0 8px", lineHeight: 1.45 }}>Ej: «un café de regalo». El socio nuevo que escanea tu cartel o tu placa recibe un código para retirarlo en tu comercio (uno por persona, vale 30 días). Lo revisa administración.</div>
+        <input value={form.regalo_qr || ""} onChange={function (e) { setF("regalo_qr", e.target.value.slice(0, 80)); }} placeholder="Ej: un café de regalo" style={inp} />
         <label style={lbl}>Enlace de tu carta (opcional)</label>
         <input value={form.carta || ""} onChange={function (e) { setF("carta", e.target.value); }} placeholder="Ej: tucomercio.com/carta" style={inp} />
         <label style={lbl}>Instagram (opcional)</label>

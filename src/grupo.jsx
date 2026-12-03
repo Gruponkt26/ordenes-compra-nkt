@@ -508,7 +508,7 @@ export function leerMenu(v) {
 }
 export function precioAR(n) { return "$" + (Math.round(Number(n) || 0)).toLocaleString("es-AR"); }
 function resumenMenu(v) { var l = leerMenu(v); return l.length ? l.length + " producto" + (l.length === 1 ? "" : "s") + ": " + l.slice(0, 3).map(function (x) { return x.n + " " + precioAR(x.p); }).join(", ") + (l.length > 3 ? "…" : "") : "—"; }
-var ETIQ_COMERCIO = { menu: "Productos y precios", nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
+var ETIQ_COMERCIO = { regalo_qr: "Regalo por sumarse con su QR", menu: "Productos y precios", nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
 async function guardarComercio(c) { var o = { ...c }; var id = o.id; delete o.id; return guardarFila(id, "grupo_comercio", o); }
 // Borra varias filas de pautas de una vez (por id).
 async function borrarFilas(ids) {
@@ -1478,6 +1478,35 @@ function novedadVisible(n) {
 // Un cupón por persona (por su WhatsApp): código único, vencimiento y un solo canje. Se guarda en pautas con id "cupon_<CÓDIGO>".
 var LETRAS_CUPON = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function codigoNuevo() { var c = "NKT-"; for (var i = 0; i < 4; i++) c += LETRAS_CUPON[Math.floor(Math.random() * LETRAS_CUPON.length)]; return c; }
+// ─── REGALO DE BIENVENIDA POR EL QR DE UN COMERCIO ───
+// Un comercio puede ofrecer un regalo (campo «regalo_qr» de su tarjeta, aprobado por administración) a quien se suma a la comunidad con su QR.
+// Al sumarse, el socio nuevo recibe un código REG-XXXX; el comercio lo entrega desde su portal (Canjear). Uno por socio y comercio.
+function codigoBono() { var c = "REG-"; for (var i = 0; i < 4; i++) c += LETRAS_CUPON[Math.floor(Math.random() * LETRAS_CUPON.length)]; return c; }
+export function normBono(s) { var t = String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (t.indexOf("REG") !== 0) return ""; t = t.slice(3); return t.length ? "REG-" + t : ""; }
+async function emitirBonoQR(socio) {
+  var com = await leerPauta(socio.origen);
+  if (!com || com.activo === false || !String(com.regalo_qr || "").trim()) return null;
+  var marca = "bonoqr_" + socio.origen + "_" + socio.wsp;
+  if (await leerPauta(marca)) return null;
+  var codigo = "";
+  for (var i = 0; i < 8; i++) { var c = codigoBono(); if (!(await leerPauta("bono_" + c))) { codigo = c; break; } }
+  if (!codigo) return null;
+  var ahora = new Date();
+  var bono = { codigo: codigo, wsp: socio.wsp, nombre: nombreCompleto(socio), comercio_id: socio.origen, comercio_nombre: com.nombre || "", regalo: String(com.regalo_qr).trim(), estado: "activo", creado: ahora.toISOString(), vence: new Date(ahora.getTime() + 30 * 86400000).toISOString() };
+  if (!(await guardarFila("bono_" + codigo, "grupo_bono_qr", bono))) return null;
+  await guardarFila(marca, "grupo_bono_qr_marca", { codigo: codigo });
+  return bono;
+}
+async function leerBonos(filtro) {
+  try {
+    var r = await fetch(SURL + "/rest/v1/pautas?ambito=eq.grupo_bono_qr&texto=like." + encodeURIComponent(filtro) + "&order=created_at.desc&limit=300", { headers: { ...SH, "Cache-Control": "no-cache" } });
+    var d = await r.json();
+    return Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+export function cargarBonosDe(wsp) { return leerBonos('*"wsp":"' + String(wsp || "").replace(/[^0-9]/g, "") + '"*'); }
+export function cargarBonosComercio(id) { return leerBonos('*"comercio_id":"' + String(id || "").replace(/[^A-Za-z0-9_]/g, "") + '"*'); }
+export function bonoActivo(b) { return b && b.estado === "activo" && new Date(b.vence).getTime() >= Date.now(); }
 export function normCodigo(s) { var t = String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (t.indexOf("NKT") === 0) t = t.slice(3); return t.length ? "NKT-" + t : ""; }
 export async function leerPauta(id) {
   try {
@@ -1573,6 +1602,8 @@ export async function sumarSocio(socio, cfg) {
   if (!socio.prueba) { try { localStorage.setItem("nkt_comunidad", "1"); } catch (e) {} }
   var c = await emitirCupon(socio, cfg);
   if (c && !socio.prueba) { try { localStorage.setItem("nkt_cupon", c.codigo); } catch (e) {} }
+  // Regalo del comercio por sumarse con su QR: solo a quien es nuevo en la comunidad.
+  if (!previo && !socio.prueba && socio.origen) { try { await emitirBonoQR(socio); } catch (e) {} }
   return c || { sinCupon: true };
 }
 
@@ -1594,7 +1625,7 @@ function cuponComoImagen(c) {
       x.fillText("Válido hasta el " + new Date(c.vence).toLocaleDateString("es-AR"), 450, 810);
       x.fillText("Se usa una sola vez", 450, 860);
       x.fillStyle = "#8FD19A"; x.font = "bold 34px sans-serif"; x.fillText("Válido en todos los comercios de la comunidad", 450, 925);
-      x.fillStyle = "#C8C8C8"; x.font = "30px sans-serif"; x.fillText("El Bodegón · Kusama · Colantonio's", 450, 970);
+      x.fillStyle = "#C8C8C8"; x.font = "30px sans-serif"; x.fillText("y en los comercios adheridos", 450, 970);
       x.fillStyle = "#8C8C8C"; x.font = "26px sans-serif"; x.fillText("Mostralo en caja · PA Gastronómica", 450, 1025);
       cv.toBlob(function (b) { res(b); }, "image/png");
     }
@@ -1676,6 +1707,28 @@ export function TarjetaCupon(props) {
       )}
     </div>
     {enBeneficios && !props.sinBeneficios && <CajaBeneficios cfg={cfgT} comercios={comsT} />}
+    </div>
+  );
+}
+// Los regalos de bienvenida que recibió el socio por sumarse con el QR de un comercio: el código que muestra para retirarlo.
+function RegalosQR(props) {
+  var [lista, setLista] = useState([]);
+  useEffect(function () { if (props.wsp) cargarBonosDe(props.wsp).then(setLista); }, [props.wsp]);
+  var activos = lista.filter(bonoActivo);
+  if (!activos.length) return null;
+  return (
+    <div>
+      {activos.map(function (b) {
+        return (
+          <div key={b.id} style={{ background: "linear-gradient(160deg,#2A1D05,#0F1A10)", border: "2px solid #F5C542", borderRadius: 16, padding: "13px 14px", marginBottom: 14, textAlign: "center" }}>
+            <div style={{ fontSize: 11.5, color: "#F5C542", fontWeight: 800, textTransform: "uppercase", letterSpacing: 1.5 }}>🎁 Tu regalo de bienvenida</div>
+            <div style={{ fontSize: 17, fontWeight: 800, color: "#F0EDE8", margin: "6px 0 2px" }}>{b.regalo}</div>
+            <div style={{ fontSize: 13, color: "#E8D9A8" }}>en {b.comercio_nombre}</div>
+            <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 3, color: "#F0EDE8", margin: "8px 0 2px" }}>{b.codigo}</div>
+            <div style={{ fontSize: 11.5, color: "#9A9A9A" }}>Mostrá este código en el comercio. Vale hasta el {new Date(b.vence).toLocaleDateString("es-AR")} y se usa una sola vez.</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1813,16 +1866,21 @@ export function GrupoNkt() {
     var socio = { nombre: nombre.trim().slice(0, 60), apellido: apellido.trim().slice(0, 60), disp: idDispositivo(), wsp: w.slice(0, 20), dia: parseInt(dia, 10) || 0, mes: parseInt(mes, 10) || 0, fav: fav, origen: origenGuardado() || undefined, fecha: new Date().toISOString(), prueba: modoPrueba ? 1 : 0 };
     (modoPrueba ? Promise.resolve(false) : esEmpleadoWsp(w, nombre.trim() + " " + apellido.trim())).then(function (esEmp) {
       if (esEmp) { setError(MSG_EMPLEADO); setEnviando(false); return null; }
+      var yaEra = false;   // ¿ya era socio? el regalo de un comercio es solo para quien se suma por primera vez
       return leerPauta("com_" + w).then(function (previo) {
       // Si ya estaba, se conserva su cupón y su fecha de alta.
+        yaEra = !!previo;
         return guardarFila("com_" + w, "comunidad", { ...socio, origen: previo && previo.origen ? previo.origen : socio.origen, cupon: previo && previo.cupon ? previo.cupon : undefined, fecha: previo && previo.fecha ? previo.fecha : socio.fecha });
       }).then(function (ok) {
       if (ok === null) return;   // era empleado: ya se avisó
       if (!ok) { setError("No pudimos sumarte. Probá de nuevo."); setEnviando(false); return; }
       if (!modoPrueba) { try { localStorage.setItem("nkt_comunidad", "1"); } catch (e) {} }
       return emitirCupon(socio, cfg).then(function (c) {
-        if (c) { setCupon(c); if (!modoPrueba) { try { localStorage.setItem("nkt_cupon", c.codigo); } catch (e) {} } }
-        setHecho("ok");
+        // Regalo del comercio por sumarse con su QR (solo a un socio nuevo): se crea antes de mostrar la pantalla, para que ya aparezca.
+        return (!yaEra && !modoPrueba && socio.origen ? emitirBonoQR(socio).catch(function () { return null; }) : Promise.resolve(null)).then(function () {
+          if (c) { setCupon(c); if (!modoPrueba) { try { localStorage.setItem("nkt_cupon", c.codigo); } catch (e) {} } }
+          setHecho("ok");
+        });
       });
     });
     });
@@ -2097,6 +2155,7 @@ export function GrupoNkt() {
           {/* Regalo de bienvenida: solo recién sumado (en esta visita), con los tickets encendidos. Siempre 1 ticket, una vez por WhatsApp. */}
           {hecho === "ok" && cfg.ticketsActivo && cupon && !bienvenidaCerrada && <JuegoTickets key={"bv" + cupon.wsp} wsp={cupon.wsp} localId="" prueba={modoPrueba || !!cupon.prueba} bienvenida onListo={function () { setBienvenidaCerrada(true); }} />}
           {bCupon}
+          {cupon && <RegalosQR wsp={cupon.wsp} />}
           {cupon && cfgListo && estadoCupon(cupon) === "activo" && !cupon.pctFijo && <CajaBeneficios cfg={cfg} comercios={comercios} />}
           {cfg.ticketsActivo && cupon && <TarjetaTickets wsp={cupon.wsp} grupo={cfg.ticketsGrupo !== false} amigos={cfg.ticketsAmigos !== false} />}
           {cupon && <TarjetaOpinar historial={historial} conJuego={!!cfg.ticketsActivo} prueba={modoPrueba || !!cupon.prueba} />}

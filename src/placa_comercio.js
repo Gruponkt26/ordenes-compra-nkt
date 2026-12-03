@@ -46,6 +46,7 @@ export function parrafo(ctx, texto, x, y, ancho, alto, maxLineas) {
 
 function dibujar(c, alto, logoNkt, logoCom, qr) {
   var W = 1080, H = alto, vert = alto > 1200;
+  var regalo = String(c.regalo_qr || "").trim();   // el regalo que da el comercio a quien se suma con su QR
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   var ctx = cv.getContext("2d");
   var color = /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7A1422";
@@ -95,7 +96,9 @@ function dibujar(c, alto, logoNkt, logoCom, qr) {
   if (qr && vert) {
     // Historia: el QR grande y centrado, con el texto de invitación arriba y la dirección abajo.
     var qv = 320, qxv = (W - qv) / 2, qyv = H - 60 - 120 - qv;
-    ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 46px " + FUENTE; ctx.fillText("Escaneá y sumate a la comunidad", W / 2, qyv - 30);
+    ctx.textAlign = "center";
+    if (regalo) { ctx.fillStyle = "#7A1422"; ctx.font = "800 42px " + FUENTE; ctx.fillText("🎁 Llevate " + regalo, W / 2, qyv - 92, W - 152); }
+    ctx.fillStyle = "#1d1a16"; ctx.font = "800 46px " + FUENTE; ctx.fillText("Escaneá y sumate a la comunidad", W / 2, qyv - 30);
     rect(ctx, qxv - 20, qyv - 6, qv + 40, qv + 40, 30); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#e3dccd"; ctx.stroke();
     ctx.drawImage(qr, qxv, qyv + 14, qv, qv);
     ctx.fillStyle = "#7A1422"; ctx.font = "800 32px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", W / 2, qyv + qv + 80);
@@ -109,7 +112,8 @@ function dibujar(c, alto, logoNkt, logoCom, qr) {
     ctx.textAlign = "left"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Escaneá y sumate", 76, qyb + 52);
     ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("a la comunidad", 76, qyb + 96);
     ctx.fillStyle = "#7A1422"; ctx.font = "800 28px " + FUENTE; ctx.fillText(window.location.host + "/grupo/", 76, qyb + 138);
-    ctx.fillStyle = "#6b6256"; ctx.font = "500 24px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", 76, qyb + 168);
+    if (regalo) { ctx.fillStyle = "#7A1422"; ctx.font = "800 26px " + FUENTE; ctx.fillText("🎁 " + regalo, 76, qyb + 168, qxb - 76 - 24); }
+    else { ctx.fillStyle = "#6b6256"; ctx.font = "500 24px " + FUENTE; ctx.fillText("Tus lugares en Punta Alta", 76, qyb + 168); }
   } else {
     var pie = H - (vert ? 110 : 64);
     ctx.textAlign = "center"; ctx.fillStyle = "#1d1a16"; ctx.font = "800 38px " + FUENTE; ctx.fillText("Sumate a la comunidad", W / 2, pie - 56);

@@ -35,7 +35,9 @@ function dibujar(c, id, logoNkt, logoCom, qr) {
   rect(ctx, W / 2 - lq / 2 - 18, qy - 18, lq + 36, lq + 36, 30); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#E3DCCD"; ctx.stroke();
   if (qr) ctx.drawImage(qr, W / 2 - lq / 2, qy, lq, lq);
   ctx.fillStyle = "#1D1A16"; ctx.font = "800 46px " + FUENTE; ctx.fillText("¿Todavía no sos socio? Escaneá y sumate", W / 2, qy + lq + 85);
-  ctx.fillStyle = "#6B6256"; ctx.font = "500 30px " + FUENTE; ctx.fillText("Tu cupón de beneficios y las novedades, en tu celular", W / 2, qy + lq + 130);
+  var regaloQr = String(c.regalo_qr || "").trim();   // el regalo que da el comercio a quien se suma con su QR: va en lugar de la frase de abajo
+  if (regaloQr) { ctx.fillStyle = "#7A1422"; ctx.font = "800 38px " + FUENTE; ctx.fillText("🎁 Si te sumás hoy, llevate " + regaloQr, W / 2, qy + lq + 140, W - 140); }
+  else { ctx.fillStyle = "#6B6256"; ctx.font = "500 30px " + FUENTE; ctx.fillText("Tu cupón de beneficios y las novedades, en tu celular", W / 2, qy + lq + 130); }
   ctx.fillStyle = "#6B6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Comunidad PA Gastronómica · tus lugares en Punta Alta", W / 2, H - 70);
   return cv;
 }

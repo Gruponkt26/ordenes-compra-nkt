@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave } from "./grupo.jsx";
 
 var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
 var PAUTAS = [
@@ -82,6 +82,8 @@ export default function PortalComercio() {
   var [of, setOf] = useState({ premio: "", cond: "", fecha: "" });
   var [enviandoOf, setEnviandoOf] = useState(false);
   var [msgOf, setMsgOf] = useState("");
+  var [msgRep, setMsgRep] = useState("");
+  var [mesRep, setMesRep] = useState("actual");               // el reporte del mes: "actual" o "pasado"
   var [totalSocios, setTotalSocios] = useState(null);         // cuántos socios tiene la comunidad en total
   var [sociosQR, setSociosQR] = useState({ total: 0, mes: 0 });   // socios que se sumaron escaneando el QR de este comercio
   var [haciendoCartel, setHaciendoCartel] = useState(false);
@@ -433,6 +435,24 @@ export default function PortalComercio() {
                 <div style={{ fontSize: 11.5, color: "#7E7E7E", marginTop: 4, lineHeight: 1.4 }}>{totalSocios > 0 && sociosQR.total > 0 ? "Vos sumaste el " + Math.round(sociosQR.total / totalSocios * 100) + " % de ellos." : "Todos los que ya tienen su cupón."}</div>
               </div>
             </div>
+            {(function () {
+              var mk = mesRep === "pasado" ? mesAnteriorClave(mesClave()) : mesClave();
+              var rep = armarReporteComercio(id, canjes, sociosQR, opiniones, mk);
+              var texto = textoReporteComercio((pub && pub.nombre) || "mi comercio", rep);
+              return (
+                <div style={{ ...tarj, border: "1px solid #3A7D4488", background: "linear-gradient(160deg,#0F1A10,#111)" }}>
+                  <div style={{ fontSize: 15, fontWeight: 800 }}>📄 Tu reporte de {nombreMesClave(mk)}</div>
+                  <div style={{ display: "flex", gap: 6, margin: "8px 0" }}>
+                    {[["actual", "Este mes"], ["pasado", "Mes pasado"]].map(function (t) { var on = mesRep === t[0]; return <button key={t[0]} onClick={function () { setMesRep(t[0]); }} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid " + (on ? "#4C9A5A" : "#2A2A2A"), background: on ? "#4C9A5A33" : "none", color: on ? "#9FE0AA" : "#8C8C8C", fontFamily: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>; })}
+                  </div>
+                  <div style={{ fontSize: 13, color: "#C8C8C8", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{texto.split("\n").slice(3, -2).join("\n")}</div>
+                  <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                    <a href={"https://wa.me/?text=" + encodeURIComponent(texto)} target="_blank" rel="noreferrer" style={{ padding: "9px 14px", borderRadius: 10, background: "#25D366", color: "#08240f", fontSize: 13, fontWeight: 800, textDecoration: "none" }}>💬 Compartir por WhatsApp</a>
+                    <button onClick={function () { try { navigator.clipboard.writeText(texto); setMsgRep("✓ Copiado"); setTimeout(function () { setMsgRep(""); }, 2500); } catch (e) {} }} style={{ padding: "9px 14px", borderRadius: 10, border: "1px solid #333", background: "#161616", color: "#F0EDE8", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>{msgRep || "Copiar"}</button>
+                  </div>
+                </div>
+              );
+            })()}
             <div style={{ fontSize: 13, color: "#9A9A9A", margin: "0 2px 8px", lineHeight: 1.45 }}>Lo que la Comunidad PA Gastronómica te trajo, en los últimos 30 días.</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               {caja("Canjes", String(r30.canjes), rt.canjes + " en total")}

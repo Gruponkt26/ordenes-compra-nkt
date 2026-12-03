@@ -195,8 +195,8 @@ export async function cargarSociosPorComercio() {
     (Array.isArray(d) ? d : []).forEach(function (f) {
       try {
         var t = JSON.parse(f.texto); if (!t.origen || t.prueba) return;
-        var o = out[t.origen] = out[t.origen] || { total: 0, mes: 0 };
-        o.total++; var fe = new Date(t.fecha || f.created_at); if (!isNaN(fe.getTime()) && mesClave(fe) === mes) o.mes++;
+        var o = out[t.origen] = out[t.origen] || { total: 0, mes: 0, meses: {} };
+        o.total++; var fe = new Date(t.fecha || f.created_at); if (!isNaN(fe.getTime())) { var mk = mesClave(fe); o.meses[mk] = (o.meses[mk] || 0) + 1; if (mk === mes) o.mes++; }
       } catch (e) {}
     });
     return out;
@@ -254,10 +254,45 @@ export async function cargarCanjesComercios() {
 // Números de un comercio en un período: canjes, socios distintos, cuántos volvieron (2 o más canjes) y el gasto que anotó el comercio.
 export function resumenCanjes(lista, comercioId, dias) {
   var desde = dias ? Date.now() - dias * 864e5 : 0;
-  var l = (lista || []).filter(function (x) { return (!comercioId || x.comercio_id === comercioId) && new Date(x.at).getTime() >= desde; });
+  var l = (lista || []).filter(function (x) { return !x.prueba && (!comercioId || x.comercio_id === comercioId) && new Date(x.at).getTime() >= desde; });   // los canjes de prueba no cuentan
   var porSocio = {}; l.forEach(function (x) { porSocio[x.wsp] = (porSocio[x.wsp] || 0) + 1; });
   var socios = Object.keys(porSocio);
   return { canjes: l.length, socios: socios.length, volvieron: socios.filter(function (k) { return porSocio[k] > 1; }).length, gasto: l.reduce(function (a, x) { return a + (Number(x.monto) || 0); }, 0), lista: l };
+}
+// ─── REPORTE MENSUAL DE UN COMERCIO ───
+// Lo que la comunidad le trajo a un comercio en un mes: socios nuevos con su QR, canjes, socios distintos y los que volvieron, gasto anotado,
+// su día más fuerte y su promedio de opiniones. Sirve para mostrarle que le conviene seguir y para mandárselo por WhatsApp.
+var NOMBRES_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+var DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+export function mesAnteriorClave(mes) { var p = String(mes).split("-"); var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 2, 1); return mesClave(d); }
+export function nombreMesClave(mes) { var p = String(mes).split("-"); return NOMBRES_MES[parseInt(p[1], 10) - 1] + " de " + p[0]; }
+export function armarReporteComercio(comercioId, canjes, socios, opiniones, mes) {
+  var delMes = function (m) { return (canjes || []).filter(function (x) { return x.comercio_id === comercioId && !x.prueba && mesClave(new Date(x.at)) === m; }); };
+  var l = delMes(mes), ant = delMes(mesAnteriorClave(mes));
+  var porSocio = {}; l.forEach(function (x) { porSocio[x.wsp] = (porSocio[x.wsp] || 0) + 1; });
+  var ks = Object.keys(porSocio), porDia = [0, 0, 0, 0, 0, 0, 0];
+  l.forEach(function (x) { porDia[new Date(x.at).getDay()]++; });
+  var maxDia = Math.max.apply(null, porDia);
+  var ops = (opiniones || []).filter(function (x) { return x.comercio_id === comercioId && !x.oculta && mesClave(new Date(x.at)) === mes; });
+  var sumaOp = ops.reduce(function (a, x) { return a + (Number(x.estrellas) || 0); }, 0);
+  return {
+    mes: mes, sociosNuevos: socios && socios.meses ? (socios.meses[mes] || 0) : 0, sociosTotal: socios ? (socios.total || 0) : 0,
+    canjes: l.length, canjesAntes: ant.length, socios: ks.length, volvieron: ks.filter(function (k) { return porSocio[k] > 1; }).length,
+    gasto: l.reduce(function (a, x) { return a + (Number(x.monto) || 0); }, 0),
+    diaFuerte: maxDia > 0 ? DIAS_SEMANA[porDia.indexOf(maxDia)] : "", opiniones: ops.length, promedio: ops.length ? sumaOp / ops.length : 0,
+  };
+}
+export function textoReporteComercio(nombre, r) {
+  var $ = function (n) { return "$" + Math.round(n).toLocaleString("es-AR"); };
+  var L = ["📊 Resumen de " + nombreMesClave(r.mes) + " · " + nombre, "Gracias por ser parte de la Comunidad PA Gastronómica 🙌", ""];
+  L.push("🤝 Socios nuevos con tu QR: " + r.sociosNuevos + " (" + r.sociosTotal + " en total)");
+  L.push("🎟️ Cupones canjeados: " + r.canjes + (r.canjesAntes > 0 ? " (el mes pasado: " + r.canjesAntes + ")" : ""));
+  if (r.canjes > 0) L.push("👥 Socios distintos: " + r.socios + " · Volvieron: " + r.volvieron);
+  if (r.gasto > 0) L.push("💵 Gasto anotado en los canjes: " + $(r.gasto));
+  if (r.diaFuerte) L.push("📅 Tu día más fuerte: " + r.diaFuerte);
+  if (r.opiniones > 0) L.push("⭐ Opiniones: " + r.promedio.toFixed(1).replace(".", ",") + " de 5 (" + r.opiniones + (r.opiniones === 1 ? " opinión)" : " opiniones)"));
+  L.push("", "Cualquier duda, escribinos. ¡Seguimos sumando!");
+  return L.join("\n");
 }
 // ─── RECLAMOS DE LOS SOCIOS ───
 // Un socio con cupón puede avisar a administración que tuvo un problema en un comercio adherido. Es privado: lo ve solo administración
@@ -1142,6 +1177,17 @@ function PanelComerciosRed(props) {
       });
     });
   }
+  // Reporte del comercio: se arma con sus datos y se abre en WhatsApp, listo para enviarle (mes pasado por defecto).
+  function enviarReporte(c, mes) {
+    if (!c.wsp) { setMsg("«" + c.nombre + "» no tiene WhatsApp cargado."); setTimeout(function () { setMsg(""); }, 3500); return; }
+    // La ventana se abre ya, en el clic (si se abriera después de esperar los datos, el navegador la bloquearía), y se completa cuando está el resumen.
+    var w = window.open("", "_blank");
+    Promise.all([cargarCanjesComercios(), cargarSociosPorComercio(), cargarOpinionesComercios()]).then(function (r) {
+      var rep = armarReporteComercio(c.id, r[0], r[1][c.id], r[2], mes);
+      var url = linkWsp(c.wsp, textoReporteComercio(c.nombre, rep));
+      if (w) w.location.href = url; else window.location.href = url;
+    });
+  }
   function regenerarLink(c) { if (window.confirm("¿Generar un link nuevo para «" + c.nombre + "»? El anterior deja de servir.")) copiarLink(c, true); }
   // Campos que el comercio de verdad cambió: se comparan con lo que estaba publicado cuando mandó su pedido («base»). Lo que no tocó no se pisa,
   // aunque administración lo haya editado después.
@@ -1260,6 +1306,7 @@ function PanelComerciosRed(props) {
                 </div>
                 {reclamosDe(reclamos, c.id) > 0 && <span title="Reclamos de socios en los últimos 30 días" style={{ background: reclamosDe(reclamos, c.id) >= 3 ? "#C1121F" : "#5A3A1A", color: "#fff", borderRadius: 7, padding: "4px 8px", fontSize: 11.5, fontWeight: 800 }}>⚠️ {reclamosDe(reclamos, c.id)} reclamo{reclamosDe(reclamos, c.id) === 1 ? "" : "s"}{reclamosDe(reclamos, c.id) >= 3 ? " · revisar" : ""}</span>}
                 {pend && <button onClick={function () { setVerCambio(verCambio === c.id ? "" : c.id); }} style={{ background: "#D4A01722", border: "1px solid #D4A01788", borderRadius: 7, color: "#E5C467", padding: "5px 9px", fontSize: 11.5, fontWeight: 800, cursor: "pointer" }}>📝 Cambios para aprobar</button>}
+                <button onClick={function () { enviarReporte(c, mesAnteriorClave(mesClave())); }} title="Abre WhatsApp con el resumen del mes pasado de este comercio" style={{ background: "none", border: "1px solid #1A6B8A88", borderRadius: 7, color: "#8FD1E6", padding: "5px 9px", fontSize: 11.5, cursor: "pointer" }}>📊 Su reporte</button>
                 <button onClick={function () { darExtra(c); }} title="Habilitar una novedad extra esta semana (se cobra aparte)" style={{ background: "none", border: "1px solid #2A2A2A", borderRadius: 7, color: "#C8C8C8", padding: "5px 9px", fontSize: 11.5, cursor: "pointer" }}>➕ Novedad extra{c.novedad_extra && c.novedad_extra.sem === semanaClave() ? " (" + c.novedad_extra.n + ")" : ""}</button>
                 <button onClick={function () { copiarLink(c, false); }} style={{ background: "none", border: "1px solid #2A2A2A", borderRadius: 7, color: "#C8C8C8", padding: "5px 9px", fontSize: 11.5, cursor: "pointer" }}>🔗 Link</button>
                 <button onClick={function () { setForm({ ...c }); }} style={{ background: "none", border: "1px solid #2A2A2A", borderRadius: 7, color: "#C8C8C8", padding: "5px 9px", fontSize: 11.5, cursor: "pointer" }}>✏️ Editar</button>

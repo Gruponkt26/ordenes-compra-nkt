@@ -5,9 +5,9 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave, normBono, bonoActivo, cargarBonosComercio } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave, normBono, bonoActivo, cargarBonosComercio, promoDias, promoCuando, promoAhora } from "./grupo.jsx";
 
-var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "regalo_qr", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond"];
+var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "regalo_qr", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond", "promo_dias", "promo_h1", "promo_h2"];
 var PAUTAS = [
   "Respeto el beneficio que publico, en las condiciones que publico, a todo socio que muestre su cupón.",
   "Atiendo al socio igual que a cualquier otro cliente.",
@@ -169,6 +169,8 @@ export default function PortalComercio() {
       if (!form.promo_hasta) { setError("Poné hasta qué fecha vale la promo."); return; }
       if (form.promo_hasta < hoyISO()) { setError("La fecha de fin de la promo ya pasó."); return; }
       if (form.promo_desde && form.promo_desde > form.promo_hasta) { setError("La promo termina antes de empezar. Revisá las fechas."); return; }
+      if (!!form.promo_h1 !== !!form.promo_h2) { setError("Si ponés un horario, completá la hora de inicio y la de fin."); return; }
+      if (form.promo_h1 && form.promo_h1 === form.promo_h2) { setError("El horario de la promo empieza y termina a la misma hora. Revisalo."); return; }
     }
     if (modoAlta && !String(form.wsp || "").trim()) { setError("Poné tu WhatsApp: lo necesitamos para avisarte cuando tu comercio esté publicado."); return; }
     if (!acepta) { setError("Para enviar tenés que aceptar las pautas de la comunidad."); return; }
@@ -234,6 +236,7 @@ export default function PortalComercio() {
     if (pub && pub.activo === false) { setMsgC("Tu tarjeta está pausada por administración: no se pueden registrar canjes."); return; }
     if (!promo) { setMsgC("Tu tarjeta no tiene una promo vigente. Cargala en «Mi tarjeta» para poder canjear."); return; }
     var nombrePila = String(cuponC.nombre || "").split(" ")[0] || "el socio";
+    if (!promoAhora(pub) && !window.confirm("Tu promo vale " + promoCuando(pub) + " y ahora no corresponde.\n\n¿Querés darle el beneficio igual a " + nombrePila + "?")) return;
     if (!window.confirm("¿Registrar el canje del cupón " + cuponC.codigo + " de " + nombrePila + "?\n\nLe das: " + promo + ".\nDespués no se puede volver a usar.")) return;
     setOcupadoC(true);
     leerPauta("cupon_" + cuponC.codigo).then(function (fresco) {
@@ -373,6 +376,7 @@ export default function PortalComercio() {
                 <div style={{ fontSize: 12.5, color: "#B8B8B8", marginTop: 4, lineHeight: 1.55 }}>
                   Código {cuponC.codigo} · vence el {new Date(cuponC.vence).toLocaleDateString("es-AR")}
                   {cuponC.usado_at && <div>Canjeado el {new Date(cuponC.usado_at).toLocaleString("es-AR")}{cuponC.usado_local ? " en " + cuponC.usado_local : ""}</div>}
+                  {ok && promo && !promoAhora(pub) && <div style={{ color: "#E5C467", marginTop: 4, fontWeight: 700 }}>⏰ Tu promo vale {promoCuando(pub)}: ahora no corresponde.</div>}
                   {ok && (promo ? <div style={{ color: "#F0EDE8", fontWeight: 700, marginTop: 4 }}>🎁 Le corresponde: {promo}</div> : <div style={{ color: "#E5C467", marginTop: 4 }}>⚠️ Tu tarjeta no tiene una promo vigente.</div>)}
                 </div>
                 {ok && promo && (
@@ -580,6 +584,18 @@ export default function PortalComercio() {
           <div style={{ flex: 1 }}><label style={lbl}>Desde (opcional)</label><input type="date" value={form.promo_desde || ""} onChange={function (e) { setF("promo_desde", e.target.value); }} style={inp} /></div>
           <div style={{ flex: 1 }}><label style={lbl}>Hasta *</label><input type="date" value={form.promo_hasta || ""} onChange={function (e) { setF("promo_hasta", e.target.value); }} style={inp} /></div>
         </div>
+        <label style={lbl}>¿Qué días vale? (si no marcás ninguno, todos los días)</label>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+          {[[1, "Lun"], [2, "Mar"], [3, "Mié"], [4, "Jue"], [5, "Vie"], [6, "Sáb"], [0, "Dom"]].map(function (d) {
+            var sel = promoDias(form).indexOf(d[0]) >= 0;
+            return <button type="button" key={d[0]} onClick={function () { var cur = promoDias(form); var nuevo = sel ? cur.filter(function (x) { return x !== d[0]; }) : cur.concat([d[0]]); setF("promo_dias", nuevo.sort(function (a, b) { return a - b; }).join(",")); }} style={{ padding: "9px 12px", borderRadius: 10, border: "1px solid " + (sel ? "#D4A017" : "#2A2A2A"), background: sel ? "#2A1D05" : "#111", color: sel ? "#F5C542" : "#9A9A9A", fontFamily: "inherit", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>{d[1]}</button>;
+          })}
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ flex: 1 }}><label style={lbl}>Desde las (opcional)</label><input type="time" value={form.promo_h1 || ""} onChange={function (e) { setF("promo_h1", e.target.value); }} style={inp} /></div>
+          <div style={{ flex: 1 }}><label style={lbl}>Hasta las (opcional)</label><input type="time" value={form.promo_h2 || ""} onChange={function (e) { setF("promo_h2", e.target.value); }} style={inp} /></div>
+        </div>
+        {promoCuando(form) && <div style={{ fontSize: 12.5, color: "#F5D98A", margin: "-2px 0 8px" }}>🕒 Tu promo vale {promoCuando(form)}.</div>}
         <label style={lbl}>Condiciones (opcional)</label>
         <input value={form.promo_cond || ""} onChange={function (e) { setF("promo_cond", e.target.value); }} placeholder="Ej: una por mesa, no acumulable, de lunes a jueves" style={inp} />
       </div>

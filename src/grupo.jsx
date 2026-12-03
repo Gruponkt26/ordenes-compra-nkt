@@ -479,6 +479,38 @@ export function promoVigente(c) {
   if (c.promo_desde && iso < c.promo_desde) return "";
   return String(c.beneficio).trim();
 }
+// ─── PROMOS POR DÍA Y HORARIO ───
+// Además de las fechas, la promo de un comercio puede valer solo algunos días de la semana (promo_dias: "2,4" = martes y jueves; vacío = todos)
+// y en una franja horaria (promo_h1 y promo_h2, ej: 15:00 a 18:00; vacíos = todo el día). Para llenar las horas bajas.
+var DIAS_NOMBRE = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+var DIAS_CORTO = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+export function promoDias(c) {
+  var v = String((c && c.promo_dias) || "").split(",").map(function (x) { return parseInt(x, 10); }).filter(function (n) { return n >= 0 && n <= 6; });
+  v = v.filter(function (n, i) { return v.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+  return v.length > 0 && v.length < 7 ? v : [];
+}
+function aMinutos(h) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(h || "")); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null; }
+function hh(h) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(h || "")); return m ? (m[2] === "00" ? String(parseInt(m[1], 10)) : parseInt(m[1], 10) + ":" + m[2]) : ""; }
+export function promoFranja(c) { var a = aMinutos(c && c.promo_h1), b = aMinutos(c && c.promo_h2); return a !== null && b !== null && a !== b ? [a, b] : null; }
+// «martes y jueves de 15 a 18 h» (o abreviado, para espacios chicos). Vacío si la promo vale todos los días, todo el día.
+export function promoCuando(c, corto) {
+  var d = promoDias(c), f = promoFranja(c), partes = [];
+  if (d.length) {
+    var nom = corto ? DIAS_CORTO : DIAS_NOMBRE, seguidos = d.length >= 3 && d.every(function (x, i) { return i === 0 || x === d[i - 1] + 1; });
+    if (seguidos) partes.push("de " + nom[d[0]] + " a " + nom[d[d.length - 1]]);
+    else { var n = d.map(function (x) { return nom[x]; }); partes.push(corto ? n.join(", ") : (n.length > 1 ? n.slice(0, -1).join(", ") + " y " + n[n.length - 1] : n[0])); }
+  }
+  if (f) partes.push((corto ? "" : "de ") + hh(c.promo_h1) + (corto ? "–" : " a ") + hh(c.promo_h2) + " h");
+  return partes.join(corto ? " · " : " ");
+}
+// ¿La promo vale en este momento (hora local)? Sin días ni horario, siempre. Una franja que cruza la medianoche (20 a 1) cuenta para el día en que empezó.
+export function promoAhora(c, ahora) {
+  var n = ahora || new Date(), d = promoDias(c), f = promoFranja(c), dia = n.getDay(), m = n.getHours() * 60 + n.getMinutes();
+  if (!d.length && !f) return true;
+  if (!f) return d.indexOf(dia) >= 0;
+  if (f[0] < f[1]) return m >= f[0] && m <= f[1] && (!d.length || d.indexOf(dia) >= 0);
+  return (m >= f[0] && (!d.length || d.indexOf(dia) >= 0)) || (m <= f[1] && (!d.length || d.indexOf((dia + 6) % 7) >= 0));
+}
 export function fechaCorta(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] : ""; }
 export function nuevoToken() { try { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2, 10); } }
 // Lo que cada comercio pidió cambiar desde su portal (ámbito grupo_comercio_cambio, uno por comercio): {comercio_id: {datos, estado, enviado_at}}.
@@ -508,7 +540,7 @@ export function leerMenu(v) {
 }
 export function precioAR(n) { return "$" + (Math.round(Number(n) || 0)).toLocaleString("es-AR"); }
 function resumenMenu(v) { var l = leerMenu(v); return l.length ? l.length + " producto" + (l.length === 1 ? "" : "s") + ": " + l.slice(0, 3).map(function (x) { return x.n + " " + precioAR(x.p); }).join(", ") + (l.length > 3 ? "…" : "") : "—"; }
-var ETIQ_COMERCIO = { regalo_qr: "Regalo por sumarse con su QR", menu: "Productos y precios", nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
+var ETIQ_COMERCIO = { promo_dias: "Días de la promo", promo_h1: "Promo desde las", promo_h2: "Promo hasta las", regalo_qr: "Regalo por sumarse con su QR", menu: "Productos y precios", nombre: "Nombre", desc: "Descripción", direccion: "Dirección", horarios: "Horarios", wsp: "WhatsApp", carta: "Carta", instagram: "Instagram", color: "Color", logo: "Logo", beneficio: "Promo", promo_desde: "Promo desde", promo_hasta: "Promo hasta", promo_cond: "Condiciones de la promo" };
 async function guardarComercio(c) { var o = { ...c }; var id = o.id; delete o.id; return guardarFila(id, "grupo_comercio", o); }
 // Borra varias filas de pautas de una vez (por id).
 async function borrarFilas(ids) {
@@ -556,7 +588,7 @@ export function TarjetaComercio(props) {
           : <div style={{ fontSize: 22, fontWeight: 800, color: color }}>{c.nombre}</div>}
         {c.desc && <div style={{ fontSize: 13.5, color: "#C8C8C8", marginTop: 8 }}>{c.desc}</div>}
       </div>
-      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 10, padding: "8px 12px", marginTop: 10, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Con tu cupón: {promoVigente(c)}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
+      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 10, padding: "8px 12px", marginTop: 10, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Con tu cupón: {promoVigente(c)}{promoCuando(c) ? <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#F5D98A", marginTop: 2 }}>🕒 {promoCuando(c)}</span> : null}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
       {(c.direccion || c.horarios) && (
         <div style={{ fontSize: 12.5, color: "#B8B8B8", lineHeight: 1.6, marginTop: 10, textAlign: "center" }}>
           {c.direccion && <div>📍 {c.direccion}</div>}
@@ -1655,7 +1687,7 @@ function ValoresPorLocal(props) {
     return <div key={t.id} style={{ border: "2px solid " + t.color, borderRadius: 12, padding: "9px 3px 8px", background: "rgba(0,0,0,0.45)", minWidth: 0 }}>
       <div style={{ fontSize: 12, color: t.color, fontWeight: 800, lineHeight: 1.2, filter: "brightness(1.35)", padding: "0 2px", overflowWrap: "break-word" }}>{t.nombre}</div>
       {t.benef ? (
-        <div><div style={{ fontSize: 22, lineHeight: 1.2 }}>🎁</div><div style={{ fontSize: String(t.benef).length > 14 ? 12.5 : 14, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.25, padding: "0 3px", overflowWrap: "break-word" }}>{t.benef}</div></div>
+        <div><div style={{ fontSize: 22, lineHeight: 1.2 }}>🎁</div><div style={{ fontSize: String(t.benef).length > 14 ? 12.5 : 14, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.25, padding: "0 3px", overflowWrap: "break-word" }}>{t.benef}</div>{t.sub && <div style={{ fontSize: 10.5, color: "#F5D98A", marginTop: 3, lineHeight: 1.25 }}>🕒 {t.sub}</div>}</div>
       ) : (
         <div><div style={{ fontSize: 30, fontWeight: 800, color: "#FFFFFF", fontFamily: "'Playfair Display',serif", lineHeight: 1.15, marginTop: 2 }}>{t.pct}%</div>
         <div style={{ fontSize: 10, color: "#C8C8C8", letterSpacing: 1 }}>DE DESCUENTO</div></div>
@@ -1668,7 +1700,7 @@ function ValoresPorLocal(props) {
           {props.sub && <div style={{ fontSize: 12, color: "#E8D9A8", margin: "-5px 0 9px" }}>{props.sub}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
             {LOCALES_GRUPO.map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefPara(cfgT, l.id), pct: pctPara(cfgT, l.id) }); })}
-            {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c) }); })}
+            {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c), sub: promoCuando(c, true) }); })}
           </div>
           {proms.length > 0 && <div style={{ fontSize: 11, color: "#C8B27A", marginTop: 8 }}>Cada comercio da su beneficio mostrando tu cupón.</div>}
         </div>

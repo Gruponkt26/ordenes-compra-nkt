@@ -1,7 +1,7 @@
 // Cartel de mostrador de un comercio adherido (A4 vertical): «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre, su promo vigente y un QR
 // que lleva a la comunidad. El QR trae el id del comercio (/grupo/?de=<id>) para contar cuántos socios nuevos trajo cada uno.
 import QRCode from "qrcode";
-import { promoVigente } from "./grupo.jsx";
+import { promoVigente, promoCuando } from "./grupo.jsx";
 import { cargarFuente, cargarImagen, rect, parrafo, aBlob, FUENTE } from "./placa_comercio.js";
 
 function dibujar(c, id, logoNkt, logoCom, qr) {
@@ -28,7 +28,7 @@ function dibujar(c, id, logoNkt, logoCom, qr) {
   // promo
   var promo = promoVigente(c), py = 920;
   rect(ctx, 100, py, W - 200, 190, 36); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = color; ctx.stroke();
-  ctx.fillStyle = "#6B6256"; ctx.font = "500 32px " + FUENTE; ctx.fillText("Mostrá tu cupón de socio y llevate", W / 2, py + 62);
+  ctx.fillStyle = "#6B6256"; ctx.font = "500 32px " + FUENTE; ctx.fillText(promoCuando(c) ? "Mostrá tu cupón (" + promoCuando(c, true) + ") y llevate" : "Mostrá tu cupón de socio y llevate", W / 2, py + 62, W - 240);
   ctx.fillStyle = "#1D1A16"; ctx.font = "800 " + (promo.length > 24 ? 50 : 66) + "px " + FUENTE; parrafo(ctx, promo || "un beneficio exclusivo", W / 2, py + 142, W - 260, 60, 1);
   // QR
   var qy = 1150, lq = 330;

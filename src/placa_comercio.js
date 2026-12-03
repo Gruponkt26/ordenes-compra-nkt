@@ -1,6 +1,6 @@
 // Placa para redes de un comercio adherido: «Somos parte de la Comunidad PA Gastronómica», con su logo, su nombre y su promo vigente.
 // Se dibuja en un canvas con lo que el comercio ya cargó en su portal, y se baja como imagen PNG lista para publicar.
-import { promoVigente } from "./grupo.jsx";
+import { promoVigente, promoCuando } from "./grupo.jsx";
 import QRCode from "qrcode";
 
 export var FUENTE = "Jost, Futura, 'Century Gothic', 'Trebuchet MS', sans-serif";
@@ -88,7 +88,7 @@ function dibujar(c, alto, logoNkt, logoCom, qr) {
   var cajaH = vert ? 190 : (qr ? 130 : 150);
   rect(ctx, 76, y, W - 152, cajaH, 30); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
   ctx.textAlign = "center";
-  ctx.fillStyle = "#6b6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText("Mostrá tu cupón de socio y llevate", W / 2, y + (vert ? 62 : (qr ? 42 : 48)));
+  ctx.fillStyle = "#6b6256"; ctx.font = "500 28px " + FUENTE; ctx.fillText(promoCuando(c) ? "Mostrá tu cupón (" + promoCuando(c, true) + ") y llevate" : "Mostrá tu cupón de socio y llevate", W / 2, y + (vert ? 62 : (qr ? 42 : 48)), W - 190);
   ctx.fillStyle = "#1d1a16"; ctx.font = "800 " + (promo.length > 22 ? 46 : 60) + "px " + FUENTE;
   parrafo(ctx, promo || "un beneficio exclusivo", W / 2, y + (vert ? 140 : (qr ? 98 : 112)), W - 220, 56, 1);
   ctx.textAlign = "left";

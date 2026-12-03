@@ -235,7 +235,7 @@ export async function cargarComercios(soloActivos) {
   try {
     var r = await fetch(SURL + "/rest/v1/pautas?ambito=eq.grupo_comercio&order=created_at.asc&limit=200", { headers: { ...SH, "Cache-Control": "no-cache" } });
     var d = await r.json();
-    var l = Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
+    var l = Array.isArray(d) ? d.map(function (f) { try { return { id: f.id, fila_at: f.created_at, ...JSON.parse(f.texto) }; } catch (e) { return null; } }).filter(Boolean) : [];
     l.sort(function (a, b) { return (Number(a.orden) || 0) - (Number(b.orden) || 0); });
     return soloActivos ? l.filter(function (c) { return c.activo !== false; }) : l;
   } catch (e) { return []; }
@@ -1042,6 +1042,93 @@ function PanelSorteo(props) {
   );
 }
 
+// Panel de control de los comercios adheridos: todos en una vista, con un semáforo y las alertas de cada uno (promo vencida, reclamos,
+// sin canjes, sin novedad, sin premio del mes, fin del período sin cargo) y sus números del mes. Para saber a quién escribirle a tiempo.
+var DIAS_SIN_CARGO = 60;
+function filaControl(c, d) {
+  var ahora = Date.now(), alta = new Date(c.alta_at || c.fila_at || c.pautas_ok_at || 0);
+  var dias = isNaN(alta.getTime()) || alta.getTime() === 0 ? null : Math.floor((ahora - alta.getTime()) / 864e5);
+  var restan = dias === null ? null : DIAS_SIN_CARGO - dias;
+  var rep = armarReporteComercio(c.id, d.canjes, d.socios[c.id], d.ops, mesClave());
+  var c30 = resumenCanjes(d.canjes, c.id, 30).canjes, op = resumenOpiniones(d.ops, c.id), recl = reclamosDe(d.recl, c.id);
+  var novs = (d.novs || []).filter(function (n) { return n.comercio_id === c.id && n.estado === "aprobada"; });
+  var repite = novs.some(function (n) { return n.repetir && n.activa !== false; });
+  var ultima = novs.reduce(function (a, n) { var t = new Date(n.aprobada_at || n.enviado_at || 0).getTime(); return t > a ? t : a; }, 0);
+  var diasNov = ultima ? Math.floor((ahora - ultima) / 864e5) : null;
+  var premio = premiosDelMes(c.id, d.ofertas, d.premios);
+  var rojas = [], amarillas = [];
+  if (c.activo !== false) {
+    if (!promoVigente(c)) rojas.push("Sin promo vigente");
+    if (recl >= 3) rojas.push(recl + " reclamos en 30 días");
+    if (dias !== null && dias >= 30 && c30 === 0) rojas.push("Sin canjes en los últimos 30 días");
+    if (!repite && (diasNov === null ? (dias !== null && dias >= 14) : diasNov > 14)) amarillas.push(diasNov === null ? "Todavía no cargó una novedad" : "Sin novedad hace " + diasNov + " días");
+    if (premio === 0) amarillas.push("Sin premio para el sorteo este mes");
+    if (restan !== null && restan >= 0 && restan <= 10) amarillas.push("Le quedan " + restan + " día" + (restan === 1 ? "" : "s") + " sin cargo");
+    if (restan !== null && restan < 0) amarillas.push("Terminó el período sin cargo hace " + (-restan) + " día" + (restan === -1 ? "" : "s"));
+  }
+  var nivel = c.activo === false ? 3 : rojas.length ? 0 : amarillas.length ? 1 : 2;
+  return { c: c, dias: dias, restan: restan, rep: rep, c30: c30, sociosTotal: (d.socios[c.id] || {}).total || 0, ops: op, recl: recl, promo: promoVigente(c), diasNov: diasNov, repite: repite, premio: premio, rojas: rojas, amarillas: amarillas, nivel: nivel };
+}
+function PanelControlComercios(props) {
+  var tarjeta = props.tarjeta;
+  var [d, setD] = useState(null);
+  var [abierto, setAbierto] = useState(true);
+  var [orden, setOrden] = useState("alertas");
+  useEffect(function () {
+    Promise.all([cargarComercios(false), cargarCanjesComercios(), cargarSociosPorComercio(), cargarOpinionesComercios(), cargarReclamos(), cargarNovedadesComercios(), cargarOfertasPremio(), cargarPremios(true)]).then(function (r) {
+      setD({ coms: r[0], canjes: r[1], socios: r[2], ops: r[3], recl: r[4], novs: r[5], ofertas: r[6], premios: r[7] });
+    });
+  }, []);
+  var filas = d ? d.coms.map(function (c) { return filaControl(c, d); }) : [];
+  filas.sort(function (a, b) {
+    if (orden === "socios") return b.sociosTotal - a.sociosTotal || b.rep.sociosNuevos - a.rep.sociosNuevos;
+    if (orden === "canjes") return b.rep.canjes - a.rep.canjes || b.c30 - a.c30;
+    return a.nivel - b.nivel || String(a.c.nombre).localeCompare(String(b.c.nombre));
+  });
+  var n = function (k) { return filas.filter(function (f) { return f.nivel === k; }).length; };
+  var COL = ["#E0714A", "#D4A017", "#4C9A5A", "#6E6E6E"], PUNTO = ["🔴", "🟡", "🟢", "⏸"];
+  return (
+    <div style={tarjeta}>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} 🧭 Panel de control de los comercios adheridos{d ? <span style={{ marginLeft: 8, fontWeight: 700, fontSize: 12 }}>🔴 {n(0)} · 🟡 {n(1)} · 🟢 {n(2)}{n(3) ? " · ⏸ " + n(3) : ""}</span> : <span style={{ marginLeft: 8, fontSize: 11, color: "#6E6E6E" }}>Calculando…</span>}</div>
+      {abierto && d && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 11, color: "#8C8C8C" }}>Ordenar por</span>
+            {[["alertas", "Alertas"], ["socios", "Socios sumados"], ["canjes", "Canjes del mes"]].map(function (t) { var on = orden === t[0]; return <button key={t[0]} onClick={function () { setOrden(t[0]); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#2A2A2A"), background: on ? "#D4A01722" : "none", color: on ? "#D4A017" : "#9A9A9A", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>; })}
+          </div>
+          {filas.length === 0 && <div style={{ fontSize: 12, color: "#8C8C8C" }}>Todavía no hay comercios adheridos.</div>}
+          {filas.map(function (f) {
+            var c = f.c, col = COL[f.nivel];
+            var caja = function (tit, v, sub) { return <div style={{ flex: "1 1 70px", background: "#0E0E0E", border: "1px solid #1E1E1E", borderRadius: 9, padding: "6px 8px" }}><div style={{ fontSize: 9.5, color: "#8C8C8C", textTransform: "uppercase", letterSpacing: 0.8 }}>{tit}</div><div style={{ fontSize: 16, fontWeight: 800 }}>{v}</div><div style={{ fontSize: 10, color: "#6E6E6E" }}>{sub}</div></div>; };
+            return (
+              <div key={c.id} style={{ borderLeft: "4px solid " + col, background: "#101010", borderRadius: 10, padding: "9px 11px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+                  <div style={{ fontSize: 14, fontWeight: 800 }}>{PUNTO[f.nivel]} {c.nombre}{c.activo === false ? <span style={{ color: "#8C8C8C", fontSize: 11, fontWeight: 600 }}> · pausado{c.pausa_motivo ? " (" + c.pausa_motivo + ")" : ""}</span> : null}</div>
+                  <div style={{ fontSize: 11, color: f.restan !== null && f.restan >= 0 && f.restan <= 10 ? "#D4A017" : "#8C8C8C" }}>{f.dias === null ? "alta sin fecha" : (f.dias + " día" + (f.dias === 1 ? "" : "s") + " en la comunidad") + (f.restan !== null ? (f.restan >= 0 ? " · " + f.restan + " sin cargo" : " · período sin cargo terminado") : "")}</div>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "7px 0" }}>
+                  {caja("Socios", f.sociosTotal, f.rep.sociosNuevos + " este mes")}
+                  {caja("Canjes", f.rep.canjes, "este mes · " + f.c30 + " en 30 d")}
+                  {caja("Volvieron", f.rep.volvieron, f.rep.socios + " socios dist.")}
+                  {caja("Opiniones", f.ops.n ? "★ " + f.ops.prom.toFixed(1).replace(".", ",") : "—", f.ops.n + " en total")}
+                  {caja("Reclamos", f.recl, "últimos 30 d")}
+                </div>
+                <div style={{ fontSize: 11, color: "#9A9A9A", marginBottom: 4 }}>{f.promo ? "🎟️ " + f.promo : "🎟️ sin promo vigente"} · 📣 {f.repite ? "novedad que se repite" : (f.diasNov === null ? "sin novedades" : "última hace " + f.diasNov + " d")} · 🎁 {f.premio} premio{f.premio === 1 ? "" : "s"} este mes</div>
+                {f.rojas.map(function (a) { return <div key={a} style={{ fontSize: 12, color: "#E0714A", fontWeight: 700 }}>🔴 {a}</div>; })}
+                {f.amarillas.map(function (a) { return <div key={a} style={{ fontSize: 12, color: "#D4A017", fontWeight: 700 }}>🟡 {a}</div>; })}
+                {c.wsp && <div style={{ display: "flex", gap: 6, marginTop: 7, flexWrap: "wrap" }}>
+                  <a href={linkWsp(c.wsp, textoReporteComercio(c.nombre, armarReporteComercio(c.id, d.canjes, d.socios[c.id], d.ops, mesAnteriorClave(mesClave()))))} target="_blank" rel="noreferrer" style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid #1A6B8A88", color: "#8FD1E6", fontSize: 11.5, textDecoration: "none" }}>📊 Mandarle su reporte</a>
+                  <a href={linkWsp(c.wsp, "Hola " + c.nombre + "! Te escribimos de la Comunidad PA Gastronómica.")} target="_blank" rel="noreferrer" style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid #2A2A2A", color: "#C8C8C8", fontSize: 11.5, textDecoration: "none" }}>💬 Escribirle</a>
+                </div>}
+              </div>
+            );
+          })}
+          <div style={{ fontSize: 10, color: "#6E6E6E", lineHeight: 1.45 }}>🔴 sin promo vigente, 3 o más reclamos, o sin canjes en 30 días (desde el mes de alta). 🟡 sin novedad hace más de 14 días, sin premio del mes o a 10 días o menos del fin del período sin cargo ({DIAS_SIN_CARGO} días desde el alta). El día de alta es el de la creación de la tarjeta.</div>
+        </div>
+      )}
+    </div>
+  );
+}
 function PanelComerciosRed(props) {
   var tarjeta = props.tarjeta;
   var [lista, setLista] = useState(null);
@@ -2883,6 +2970,7 @@ export function PanelComunidad() {
           {sinLocalCom > 0 && <span>❔ Sin local: <b style={{ color: "#F0EDE8" }}>{sinLocalCom}</b></span>}
         </div>}
       </div>
+      <PanelControlComercios tarjeta={tarjeta} />
       <div style={tarjeta}>
         <div style={{ fontSize: 13, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>🌐 Página «Comunidad PA Gastronómica» para el público</div>
         <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.6, marginBottom: 10 }}>Es lo que ve el cliente al escanear este QR: los locales, pedir por WhatsApp, opinar y sumarse a la comunidad. Podés ponerlo en las mesas, en la bolsa del delivery y en las redes.</div>

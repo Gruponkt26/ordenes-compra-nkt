@@ -2641,7 +2641,9 @@ export function PanelComunidad() {
   var [apps, setApps] = useState({});          // quién abrió la app instalada: {wsp: registro}
   var [filtroApp, setFiltroApp] = useState("todos");
   var [vistaCanje, setVistaCanje] = useState("local");   // cupones canjeados: por local o por cliente
-  var [filtroCom, setFiltroCom] = useState("todos");   // lista de miembros: todos o los de un local
+  var [filtroCom, setFiltroCom] = useState("todos");   // lista de miembros: todos, los de un local, los sin local ("__sin") o los que trajo un comercio (su id)
+  var [comsAdm, setComsAdm] = useState([]);           // los comercios adheridos, para mostrar por cuál se sumó cada socio
+  useEffect(function () { cargarComercios(false).then(setComsAdm); }, []);
   var [qr, setQr] = useState("");
   var [msg, setMsg] = useState("");
   var [copiado, setCopiado] = useState(false);
@@ -2786,9 +2788,9 @@ export function PanelComunidad() {
     try { navigator.clipboard.writeText(urlGrupo()); setCopiado(true); setTimeout(function () { setCopiado(false); }, 1800); } catch (e) {}
   }
   function csv() {
-    var filas = [["Nombre", "WhatsApp", "Cumpleaños", "Lugar favorito", "Fecha de alta", "Cupón actual", "Cupones emitidos", "Cupones canjeados", "Cupones vencidos", "App instalada", "Veces que abrió la app", "Última vez en la app"]].concat(reales.slice().sort(function (x, y) { return String(y.fecha || "").localeCompare(String(x.fecha || "")); }).map(function (m) {
+    var filas = [["Nombre", "WhatsApp", "Cumpleaños", "Lugar favorito", "Se sumó por el comercio", "Fecha de alta", "Cupón actual", "Cupones emitidos", "Cupones canjeados", "Cupones vencidos", "App instalada", "Veces que abrió la app", "Última vez en la app"]].concat(reales.slice().sort(function (x, y) { return String(y.fecha || "").localeCompare(String(x.fecha || "")); }).map(function (m) {
       var l = LOCALES_GRUPO.find(function (x) { return x.id === m.fav; });
-      return [nombreCompleto(m), m.wsp, m.dia && m.mes ? m.dia + "/" + m.mes : "", l ? l.nombre : "", m.fecha ? new Date(m.fecha).toLocaleDateString("es-AR") : "", m.cupon || "", resumenCup(m.wsp).total, resumenCup(m.wsp).usados, resumenCup(m.wsp).vencidos, estadoApp(m) === "app" ? "Sí" : estadoApp(m) === "toco" ? "Tocó descargar, sin confirmar" : "No", (apps[m.wsp] || {}).usos || 0, (apps[m.wsp] || {}).ultima_app_at ? new Date(apps[m.wsp].ultima_app_at).toLocaleDateString("es-AR") : ""];
+      return [nombreCompleto(m), m.wsp, m.dia && m.mes ? m.dia + "/" + m.mes : "", l ? l.nombre : "Sin local", /^com_/.test(String(m.origen || "")) ? ((comsAdm.find(function (c) { return c.id === m.origen; }) || {}).nombre || "comercio que ya no está") : "", m.fecha ? new Date(m.fecha).toLocaleDateString("es-AR") : "", m.cupon || "", resumenCup(m.wsp).total, resumenCup(m.wsp).usados, resumenCup(m.wsp).vencidos, estadoApp(m) === "app" ? "Sí" : estadoApp(m) === "toco" ? "Tocó descargar, sin confirmar" : "No", (apps[m.wsp] || {}).usos || 0, (apps[m.wsp] || {}).ultima_app_at ? new Date(apps[m.wsp].ultima_app_at).toLocaleDateString("es-AR") : ""];
     }));
     var txt = "﻿" + filas.map(function (f) { return f.map(function (c) { return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = "comunidad_grupo_nkt.csv"; a.click();
@@ -2840,7 +2842,7 @@ export function PanelComunidad() {
   function esDeMiembro(c) { return !c.prueba && !!wspMiembros[c.wsp]; }
   // Por fecha de entrada: el último que se sumó, primero.
   var ordenados = (miembros || []).filter(function (m) { return !empleadoDeWsp(m.wsp, nombreCompleto(m)); }).sort(function (a, b) { return String(b.fecha || "").localeCompare(String(a.fecha || "")); });
-  var ordenadosVista = (filtroCom === "todos" ? ordenados : ordenados.filter(function (m) { return m.fav === filtroCom; })).filter(function (m) { return filtroApp === "todos" || (filtroApp === "con" ? estadoApp(m) === "app" : estadoApp(m) !== "app"); });
+  var ordenadosVista = (filtroCom === "todos" ? ordenados : ordenados.filter(function (m) { return filtroCom === "__sin" ? !LOCALES_GRUPO.some(function (l) { return l.id === m.fav; }) : (/^com_/.test(filtroCom) ? m.origen === filtroCom : m.fav === filtroCom); })).filter(function (m) { return filtroApp === "todos" || (filtroApp === "con" ? estadoApp(m) === "app" : estadoApp(m) !== "app"); });
   // Cupones canjeados de los miembros actuales (sin los de prueba), del más reciente al más viejo.
   var canjeados = cupones.filter(function (c) { return esDeMiembro(c) && c.estado === "usado"; }).sort(function (a, b) { return String(b.usado_at || "").localeCompare(String(a.usado_at || "")); });
   function agrupar(clave) {
@@ -3140,7 +3142,7 @@ export function PanelComunidad() {
               </table>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-              {[{ id: "todos", txt: "Todos · " + reales.length }].concat(porLocalCom.map(function (x) { return { id: x.l.id, txt: x.l.emoji + " " + x.l.nombre + " · " + x.n }; })).map(function (t) {
+              {[{ id: "todos", txt: "Todos · " + reales.length }].concat(porLocalCom.map(function (x) { return { id: x.l.id, txt: x.l.emoji + " " + x.l.nombre + " · " + x.n }; })).concat(sinLocalCom > 0 ? [{ id: "__sin", txt: "❔ Sin local · " + sinLocalCom }] : []).concat(comsAdm.map(function (c) { return { id: c.id, n: reales.filter(function (m) { return m.origen === c.id; }).length, txt: "🤝 " + c.nombre }; }).filter(function (x) { return x.n > 0; }).map(function (x) { return { id: x.id, txt: x.txt + " · " + x.n }; })).map(function (t) {
                 var act = filtroCom === t.id;
                 return <button key={t.id} onClick={function () { setFiltroCom(t.id); }} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid " + (act ? "#D4A017" : "#2A2A2A"), background: act ? "#D4A01722" : "none", color: act ? "#D4A017" : "#9A9A9A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t.txt}</button>;
               })}
@@ -3181,7 +3183,11 @@ export function PanelComunidad() {
                       if (e === "toco") return <div style={{ fontSize: 11, color: "#D4A017", marginTop: 2 }}>🟡 Tocó «Descargar la app» el {new Date(a.toco_at).toLocaleDateString("es-AR")}, pero no la abrió como app</div>;
                       return <div style={{ fontSize: 11, color: "#6E6E6E", marginTop: 2 }}>— Sin app registrada</div>;
                     })()}
-                    <div style={{ fontSize: 10.5, color: "#6E6E6E" }}>{m.dia && m.mes ? "🎂 " + m.dia + " " + mesNombre(m.mes) + " · " : ""}{l ? l.nombre + " · " : ""}{m.fecha ? new Date(m.fecha).toLocaleDateString("es-AR") : ""}</div>
+                    <div style={{ fontSize: 10.5, color: "#6E6E6E" }}>{m.dia && m.mes ? "🎂 " + m.dia + " " + mesNombre(m.mes) + " · " : ""}{m.fecha ? "Se sumó el " + new Date(m.fecha).toLocaleDateString("es-AR") : ""}</div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, border: "1px solid " + (l ? l.color + "88" : "#3A3A3A"), color: l ? l.color : "#8C8C8C", filter: l ? "brightness(1.25)" : "none" }}>{l ? "📍 " + l.nombre : "❔ Sin local elegido"}</span>
+                      {/^com_/.test(String(m.origen || "")) && <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, border: "1px solid #1A6B8A88", color: "#8FD1E6" }}>🤝 Vino por {(comsAdm.find(function (c) { return c.id === m.origen; }) || {}).nombre || "un comercio que ya no está"}</span>}
+                    </div>
                   </div>
                   <button onClick={function () { quitar(m); }} title="Sacar de la lista" style={{ background: "none", border: "none", color: "#6E6E6E", cursor: "pointer", fontSize: 12 }}>🗑️</button>
                 </div>

@@ -148,3 +148,14 @@ node barra.js --local l1 --ip 192.168.1.222 --destino cocina
 
 Para la barra se sigue usando el comando de siempre (`--destino barra` es el valor por defecto). Si la cocina y la barra
 imprimen en la misma PC, se dejan dos ventanas corriendo, una con cada destino.
+
+
+## QR de la comunidad en la cuenta del cliente
+
+El ticket de **control** (la cuenta que se lleva el cliente) imprime al pie un **código QR** con la dirección de la comunidad
+(`https://ordenes-compra-nkt.vercel.app/grupo/`) y la frase «Sumate a la Comunidad PA Gastronomica». Las comandas de barra y de cocina no lo llevan: son internas.
+
+- **Probarlo antes de usarlo:** doble clic en `probar-qr.bat`. Imprime una cuenta de mentira con el QR; escanealo con el celular y tiene que abrir la página de la comunidad.
+- **Apagarlo:** agregar `--sin-qr` a la línea `node barra.js …` de `iniciar-barra.bat` (todo lo demás del ticket queda igual).
+- **Otra dirección:** `--qr-url https://...` (o la variable `NKT_QR_URL`).
+- Usa los comandos de código QR propios de la impresora (modelo 2, tamaño 6). Si una impresora no los entiende, el QR no sale: en ese caso, usar `--sin-qr`.

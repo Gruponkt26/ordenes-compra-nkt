@@ -50,6 +50,8 @@ const CLAVE_PUBLICA = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 const CLAVE = String(opcion("key", process.env.NKT_SUPABASE_KEY || CLAVE_PUBLICA)).replace(/[^\x21-\x7E]/g, "");
 const CADA = Math.max(1, parseInt(opcion("cada", "3"), 10) || 3);
 const SIMULAR = tiene("simular");
+// Dirección de la comunidad que se imprime como QR en el ticket de control (la cuenta del cliente). --sin-qr lo apaga.
+const URL_QR = tiene("sin-qr") ? "" : String(opcion("qr-url", process.env.NKT_QR_URL || "https://ordenes-compra-nkt.vercel.app/grupo/"));
 const DESTINO = opcion("destino", process.env.NKT_DESTINO || "barra");   // "barra" o "cocina": qué comandas imprime este programa
 const CON_PRUEBAS = tiene("con-pruebas");                       // imprime también las comandas de la «Prueba compartida» / modo práctica
 const MAX_EDAD_MIN = parseInt(opcion("max-edad", "60"), 10);    // no imprime comandas más viejas que esto (minutos); 0 = sin límite
@@ -87,7 +89,7 @@ function ticketDe(job) {
       mozo: limpiar(job.mozo || ""), personas: job.personas || undefined,
       // CUBIERTOS: una línea informativa con la cantidad de personas, sin precio (no se cobran), como en el modelo de siempre.
       items: (job.personas ? [{ cant: Number(job.personas), nombre: "CUBIERTOS", precio: 0 }] : []).concat(job.items || []).map((i) => ({ cant: i.cant || 1, nombre: limpiar(i.nombre), precio: Number(i.precio) || 0 })),
-      subtotal: job.subtotal, descuento: job.descuento, motivoDescuento: limpiar(job.descuento_motivo || ""), total: job.total } };
+      subtotal: job.subtotal, descuento: job.descuento, motivoDescuento: limpiar(job.descuento_motivo || ""), total: job.total, qr: URL_QR } };
   }
   if (cocina) {
     if (job.entrega_at) notas.push("ENTREGA AL CLIENTE: " + fechaHora(job.entrega_at));
@@ -210,6 +212,12 @@ async function vuelta() {
 if (tiene("listar")) {
   listarImpresorasWindows().then((l) => { console.log("Impresoras instaladas en esta PC:\n" + l.map((x) => "  " + x).join("\n") + "\n\nUsá el nombre exacto con --usb \"NOMBRE\"."); })
     .catch((e) => { console.error(e.message); process.exit(1); });
+} else if (tiene("demo-control")) {
+  // Un ticket de control de mentira (la cuenta del cliente), para ver cómo sale con el QR de la comunidad.
+  const t = ticketDe({ local: process.env.DEMO_LOCAL || LOCAL || "l1", destino: "control", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba", personas: 2,
+    items: [{ cant: 2, nombre: "Cerveza IPA 500cc", precio: 6500 }, { cant: 1, nombre: "Pizza muzzarella", precio: 14000 }], subtotal: 27000, descuento: 0, total: 27000 });
+  if (SIMULAR) { mostrar(t); process.exit(0); }
+  imprimir(t, cfg).then(() => console.log("Listo.")).catch((e) => { console.error(e.message); process.exit(1); });
 } else if (tiene("demo")) {
   const demo = { local: process.env.DEMO_LOCAL || LOCAL || "l1", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba",
     items: [{ cant: 2, nombre: "Cerveza IPA 500cc" }, { cant: 1, nombre: "Fernet con coca", nota: "sin hielo" }, { cant: 3, nombre: "Gaseosa línea Coca-Cola 1,5 litros" }] };

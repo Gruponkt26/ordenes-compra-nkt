@@ -159,3 +159,14 @@ El ticket de **control** (la cuenta que se lleva el cliente) imprime al pie un *
 - **Apagarlo:** agregar `--sin-qr` a la línea `node barra.js …` de `iniciar-barra.bat` (todo lo demás del ticket queda igual).
 - **Otra dirección:** `--qr-url https://...` (o la variable `NKT_QR_URL`).
 - Usa los comandos de código QR propios de la impresora (modelo 2, tamaño 6). Si una impresora no los entiende, el QR no sale: en ese caso, usar `--sin-qr`.
+
+
+## Una comandera para cada local, o una compartida por dos
+
+El programa imprime las comandas del local que diga `NKT_LOCAL` en `iniciar-barra.bat` e `iniciar-cocina.bat`:
+
+- **Un solo local** (`set NKT_LOCAL=l1`): imprime solo ese local, y los tickets salen como siempre.
+- **Dos locales** (`set NKT_LOCAL=l2,l3`, o `--local l2,l3`): una comandera compartida, por ejemplo Kusama y Colantonio's. Imprime las de los dos y el encabezado de cada ticket lleva el local ("KUSAMA - Mesa 3", "COLANTONIO'S - Mesa 3").
+- **Ninguno** (sin `NKT_LOCAL`): imprime las de todos los locales (con el nombre del local en el ticket).
+
+Códigos: `l1` El Bodegón, `l2` Kusama, `l3` Colantonio's. Dos PC no deben imprimir el mismo local: saldrían dos veces las comandas. Por eso, si el Bodegón tiene su comandera con `l1`, la otra va con `l2,l3` y no sin local.

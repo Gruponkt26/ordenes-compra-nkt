@@ -83,6 +83,7 @@ export default function PortalComercio() {
   var [of, setOf] = useState({ premio: "", cond: "", fecha: "" });
   var [enviandoOf, setEnviandoOf] = useState(false);
   var [msgOf, setMsgOf] = useState("");
+  var [msgLink, setMsgLink] = useState("");
   var [msgRep, setMsgRep] = useState("");
   var [mesRep, setMesRep] = useState("actual");               // el reporte del mes: "actual" o "pasado"
   var [totalSocios, setTotalSocios] = useState(null);         // cuántos socios tiene la comunidad en total
@@ -656,6 +657,26 @@ export default function PortalComercio() {
           </div>
         )}
       </div>
+
+      {pub && !pausado && (
+        <div style={tarj}>
+          <div style={{ fontSize: 15, fontWeight: 800 }}>🔗 Tu link para compartir</div>
+          <div style={{ fontSize: 12.5, color: "#9A9A9A", lineHeight: 1.45, marginTop: 3 }}>Un link propio que abre la comunidad con tu tarjeta a la vista. Mandalo por WhatsApp o ponelo en tu Instagram: quien se suma desde ahí queda anotado como socio que trajiste vos.</div>
+          {(function () {
+            var link = window.location.origin + "/grupo/?de=" + id + "&c=" + id;
+            var texto = "Mirá lo que tenemos en " + ((pub && pub.nombre) || "mi comercio") + " para los socios de la Comunidad PA Gastronómica 👇 " + link;
+            return (
+              <div>
+                <div style={{ marginTop: 8, padding: "9px 11px", background: "#0D0D0D", border: "1px solid #2A2A2A", borderRadius: 9, fontSize: 12, color: "#E5C467", wordBreak: "break-all" }}>{link}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                  <a href={"https://wa.me/?text=" + encodeURIComponent(texto)} target="_blank" rel="noreferrer" style={{ padding: "9px 14px", borderRadius: 10, background: "#25D366", color: "#08240f", fontSize: 13, fontWeight: 800, textDecoration: "none" }}>💬 Mandarlo por WhatsApp</a>
+                  <button onClick={function () { try { navigator.clipboard.writeText(link); setMsgLink("✓ Link copiado"); setTimeout(function () { setMsgLink(""); }, 2500); } catch (e) {} }} style={{ padding: "9px 14px", borderRadius: 10, border: "1px solid #333", background: "#161616", color: "#F0EDE8", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>{msgLink || "Copiar el link"}</button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {pub && !pausado && (
         <div style={tarj}>

@@ -43,6 +43,8 @@ function opcion(nombre, porDefecto) {
 }
 
 const LOCAL = opcion("local", process.env.NKT_LOCAL || "");
+// Puede ser un solo local (l1), varios separados por coma (l2,l3: una comandera compartida por dos locales) o ninguno (todos).
+const LOCALES = String(LOCAL).split(",").map((x) => x.trim()).filter(Boolean);
 const URL_BASE = String(opcion("url", process.env.NKT_SUPABASE_URL || "https://qcfwqnqtrqyjdfvakwxt.supabase.co")).replace(/\/+$/, "");
 // Clave pública de la base: es la misma que ya usa la app en el navegador (SKEY en src/comun.js), así que va incluida
 // y no hace falta pegarla. Si se pasa otra con --key, se le sacan espacios y saltos de línea (por si se copió mal).
@@ -100,7 +102,7 @@ function ticketDe(job) {
     tipo: control ? "CONTROL" : (cocina ? "COCINA" : "BARRA"),
     nota: notas.length ? notas : undefined,
     // Con la comandera compartida entre locales (sin --local) el encabezado lleva el local: "KUSAMA - Mesa 12". Con --local queda como siempre.
-    local: limpiar((!LOCAL && CORTOS[job.local] ? CORTOS[job.local] + " - " : "") + (job.titulo || NOMBRES[job.local] || "")),
+    local: limpiar((LOCALES.length !== 1 && CORTOS[job.local] ? CORTOS[job.local] + " - " : "") + (job.titulo || NOMBRES[job.local] || "")),
     numero: job.numero || undefined,
     hora: fechaHora(job.at),
     mozo: limpiar(job.mozo || ""),
@@ -154,7 +156,7 @@ async function pendientes() {
     if (DESTINO === "barra" ? (dest !== "barra" && dest !== "control") : dest !== DESTINO) return false;   // la barra imprime también el ticket de control (misma impresora)
     const it = intentos.get(x.id);
     if (it && (it.n >= MAX_INTENTOS || Date.now() < it.hasta)) return false;   // las de la otra impresora no se tocan ni se avisan
-    const motivo = x.job.prueba && !CON_PRUEBAS ? "es de PRUEBA COMPARTIDA / modo practica (para imprimirlas: --con-pruebas)" : (MAX_EDAD_MIN > 0 && edadMin > MAX_EDAD_MIN ? "tiene mas de " + MAX_EDAD_MIN + " minutos (para imprimirla: --max-edad " + Math.ceil(edadMin + 1) + ")" : (LOCAL && x.job.local !== LOCAL ? "es del local " + x.job.local + " y este programa es del " + LOCAL : ""));
+    const motivo = x.job.prueba && !CON_PRUEBAS ? "es de PRUEBA COMPARTIDA / modo practica (para imprimirlas: --con-pruebas)" : (MAX_EDAD_MIN > 0 && edadMin > MAX_EDAD_MIN ? "tiene mas de " + MAX_EDAD_MIN + " minutos (para imprimirla: --max-edad " + Math.ceil(edadMin + 1) + ")" : (LOCALES.length && LOCALES.indexOf(x.job.local) < 0 ? "es del local " + x.job.local + " y este programa es de " + LOCALES.join(" y ") : ""));
     if (motivo) { if (!avisados.has(x.id)) { avisados.add(x.id); console.log(new Date().toLocaleTimeString("es-AR") + "  Se saltea " + (x.job.titulo || x.id) + ": " + motivo + "."); } return false; }
     return true;
   });
@@ -214,12 +216,12 @@ if (tiene("listar")) {
     .catch((e) => { console.error(e.message); process.exit(1); });
 } else if (tiene("demo-control")) {
   // Un ticket de control de mentira (la cuenta del cliente), para ver cómo sale con el QR de la comunidad.
-  const t = ticketDe({ local: process.env.DEMO_LOCAL || LOCAL || "l1", destino: "control", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba", personas: 2,
+  const t = ticketDe({ local: process.env.DEMO_LOCAL || LOCALES[0] || "l1", destino: "control", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba", personas: 2,
     items: [{ cant: 2, nombre: "Cerveza IPA 500cc", precio: 6500 }, { cant: 1, nombre: "Pizza muzzarella", precio: 14000 }], subtotal: 27000, descuento: 0, total: 27000 });
   if (SIMULAR) { mostrar(t); process.exit(0); }
   imprimir(t, cfg).then(() => console.log("Listo.")).catch((e) => { console.error(e.message); process.exit(1); });
 } else if (tiene("demo")) {
-  const demo = { local: process.env.DEMO_LOCAL || LOCAL || "l1", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba",
+  const demo = { local: process.env.DEMO_LOCAL || LOCALES[0] || "l1", tipo: "mesa", titulo: "Mesa 12 · Salón", numero: 7, at: new Date().toISOString(), mozo: "Prueba",
     items: [{ cant: 2, nombre: "Cerveza IPA 500cc" }, { cant: 1, nombre: "Fernet con coca", nota: "sin hielo" }, { cant: 3, nombre: "Gaseosa línea Coca-Cola 1,5 litros" }] };
   const t = ticketDe(demo);
   if (SIMULAR) { mostrar(t); process.exit(0); }
@@ -227,8 +229,9 @@ if (tiene("listar")) {
 } else {
   if (tiene("usb-guardada") && !cfg.usb) { console.error("Todavía no elegiste la impresora USB. Corré primero probar-usb.bat y elegí el número."); process.exit(1); }
   if (!CLAVE) { console.error("Falta la clave de la base (--key o la variable NKT_SUPABASE_KEY)."); process.exit(1); }
-  if (!LOCAL) console.log("Aviso: sin --local se imprimen las comandas de barra de TODOS los locales.");
-  console.log("Comanda de " + DESTINO + (LOCAL ? " de " + (NOMBRES[LOCAL] || LOCAL) : "") + " → impresora " + (cfg.usb ? "USB «" + cfg.usb + "»" : cfg.ip + ":" + cfg.puerto) + (SIMULAR ? " (SIMULACIÓN: no imprime ni marca nada)" : "") + ". Mirando cada " + CADA + " s. Ctrl+C para cortar.");
+  if (!LOCALES.length) console.log("Aviso: sin --local se imprimen las comandas de barra de TODOS los locales.");
+  else if (LOCALES.length > 1) console.log("Comandera compartida por " + LOCALES.map((l) => NOMBRES[l] || l).join(" y ") + ": los tickets llevan el nombre del local.");
+  console.log("Comanda de " + DESTINO + (LOCALES.length ? " de " + LOCALES.map((l) => NOMBRES[l] || l).join(" y ") : "") + " → impresora " + (cfg.usb ? "USB «" + cfg.usb + "»" : cfg.ip + ":" + cfg.puerto) + (SIMULAR ? " (SIMULACIÓN: no imprime ni marca nada)" : "") + ". Mirando cada " + CADA + " s. Ctrl+C para cortar.");
   const ciclo = () => vuelta().catch((e) => console.error(new Date().toLocaleTimeString("es-AR") + "  " + e.message)).finally(() => setTimeout(ciclo, CADA * 1000));
   ciclo();
 }

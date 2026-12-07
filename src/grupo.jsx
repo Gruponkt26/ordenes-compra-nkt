@@ -178,6 +178,25 @@ function recordarOrigenDeUrl() {
   try { var d = new URLSearchParams(window.location.search).get("de") || ""; if (/^com_[A-Za-z0-9_]+$/.test(d)) localStorage.setItem("nkt_de", d); } catch (e) {}
 }
 // Socios que se sumaron por el QR de cada comercio: {comercio_id: {total, mes}} (sin pruebas).
+// Cuenta filas de pautas con unos filtros, sin traer los datos (solo el total, de la cabecera Content-Range).
+async function contarPautas(filtros) {
+  try {
+    var r = await fetch(SURL + "/rest/v1/pautas?" + filtros + "&select=id&limit=1", { headers: { ...SH, "Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0", "Cache-Control": "no-cache" } });
+    var m = /\/(\d+)$/.exec(r.headers.get("content-range") || "");
+    return m ? parseInt(m[1], 10) : null;
+  } catch (e) { return null; }
+}
+// Números de la comunidad para mostrar en la página pública: socios, canjes de este mes (locales y comercios) y lugares. Sin los de prueba.
+export async function cargarPruebaSocial(cantComercios) {
+  var noPrueba = "texto=not.like." + encodeURIComponent('*"prueba":1*');
+  var mes = mesClave();
+  var r = await Promise.all([
+    contarPautas("ambito=eq.comunidad&" + noPrueba),
+    contarPautas("ambito=eq.grupo_canje_comercio&" + noPrueba + "&texto=like." + encodeURIComponent('*"at":"' + mes + '*')),
+    contarPautas("ambito=eq.cupon&" + noPrueba + "&texto=like." + encodeURIComponent('*"estado":"usado"*') + "&texto=like." + encodeURIComponent('*"usado_at":"' + mes + '*')),
+  ]);
+  return { socios: r[0], canjes: (r[1] || 0) + (r[2] || 0), lugares: LOCALES_GRUPO.length + (cantComercios || 0) };
+}
 // Cuántos socios tiene la comunidad en total (sin los de prueba). Solo pide el conteo a la base, no baja los datos de nadie.
 export async function contarSociosComunidad() {
   try {
@@ -629,10 +648,10 @@ function CtaComercio(props) {
 }
 function FranjaComercios(props) {
   var lista = props.comercios || [];
-  var [abierto, setAbierto] = useState("");
+  var [abierto, setAbierto] = useState(props.abrirId || "");
   var sel = lista.find(function (c) { return c.id === abierto; });
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div id="franja-comercios" style={{ marginBottom: 14 }}>
       <div style={{ margin: "0 4px 8px" }}>
         <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F0EDE8" }}>🤝 Comercios adheridos</div>
         <div style={{ fontSize: 11.5, color: "#8C8C8C", marginTop: 1 }}>Mostrá tu cupón y disfrutá sus beneficios{lista.length > 1 ? " · deslizá →" : ""}</div>
@@ -1869,6 +1888,15 @@ export function GrupoNkt() {
   var [cfg, setCfg] = useState(CONFIG_VACIA);
   var [cfgListo, setCfgListo] = useState(false);   // para no mostrar valores de relleno mientras carga
   var [comercios, setComercios] = useState([]);   // comercios adheridos de la comunidad (los carga administración)
+  var [social, setSocial] = useState(null);       // socios, lugares y canjes del mes, para mostrar en la página pública
+  // Link propio de un comercio (/grupo/?de=<id>&c=<id>): abre la página con su tarjeta desplegada.
+  var aperturaPorLink = (function () { try { var c = new URLSearchParams(window.location.search).get("c") || ""; return /^com_[A-Za-z0-9_]+$/.test(c) ? c : ""; } catch (e) { return ""; } })();
+  var [abriDeLink, setAbriDeLink] = useState(false);
+  useEffect(function () {
+    if (!aperturaPorLink || abriDeLink || !comercios.some(function (c) { return c.id === aperturaPorLink; })) return;
+    setAbriDeLink(true); setLocalSel(aperturaPorLink);
+    setTimeout(function () { try { var el = document.getElementById("lugares-comunidad") || document.getElementById("franja-comercios"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 500);
+  }, [comercios]);
   var [nombre, setNombre] = useState("");
   var [apellido, setApellido] = useState("");
   var [wsp, setWsp] = useState("");
@@ -1929,7 +1957,7 @@ export function GrupoNkt() {
     } catch (e) {}
     recordarOrigenDeUrl();
     cargarConfigGrupo().then(function (c) { setCfg(c); setCfgListo(true); });
-    cargarComercios(true).then(setComercios);
+    cargarComercios(true).then(function (l) { setComercios(l); cargarPruebaSocial(l.length).then(setSocial); });
     var cg = ""; try { if (!modoPrueba) cg = localStorage.getItem("nkt_cupon") || ""; } catch (e) {}
     if (cg) leerPauta("cupon_" + cg).then(function (c) {
       // Si lo sacaron de la lista, se olvida lo guardado en el celular y se le vuelve a ofrecer sumarse.
@@ -2267,6 +2295,14 @@ export function GrupoNkt() {
         </div>
         <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6, color: "#F0EDE8" }}>Comunidad PA Gastronómica</div>
         <div style={{ fontSize: 14, color: "#B8B8B8", marginTop: 4, lineHeight: 1.5 }}>{cfg.frase || "Tus lugares en Punta Alta"}</div>
+        {social && (function () {
+          // Solo se muestran los números que ya dicen algo: con cifras muy chicas, la prueba social juega en contra.
+          var p = [];
+          if (social.socios >= 10) p.push("👥 " + social.socios + " socios");
+          if (social.lugares >= 2) p.push("📍 " + social.lugares + " lugares");
+          if (social.canjes >= 5) p.push("🎟️ " + social.canjes + " canjes este mes");
+          return p.length >= 2 ? <div style={{ display: "inline-block", marginTop: 10, padding: "6px 14px", borderRadius: 20, border: "1px solid #D4A01755", background: "#1A1405", fontSize: 12.5, fontWeight: 700, color: "#E8D9A8" }}>{p.join(" · ")}</div> : null;
+        })()}
       </div>
       {esParte ? (
         <div>
@@ -2280,7 +2316,7 @@ export function GrupoNkt() {
           {cupon && <TarjetaOpinar historial={historial} conJuego={!!cfg.ticketsActivo} prueba={modoPrueba || !!cupon.prueba} />}
           {bNovedades}
           {hecho === "ok" && <div style={{ marginBottom: 14 }}>{bSumarse}</div>}
-          <div style={{ margin: "22px 0 12px", padding: "12px 14px", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#16110A)", boxShadow: "0 0 18px rgba(245,197,66,0.22)", textAlign: "center" }}>
+          <div id="lugares-comunidad" style={{ margin: "22px 0 12px", padding: "12px 14px", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#16110A)", boxShadow: "0 0 18px rgba(245,197,66,0.22)", textAlign: "center" }}>
             <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 23, fontWeight: 800, color: "#F5C542", lineHeight: 1.2 }}>📍 Dónde usar tu cupón</div>
             <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3, lineHeight: 1.4 }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
           </div>
@@ -2296,7 +2332,7 @@ export function GrupoNkt() {
           {bNovedades}
           {bValores}
           {/* Los comercios adheridos también los ve quien todavía no se unió: es lo que le muestra a un comercio (y a un cliente) cómo se ve la red. */}
-          {comercios.length > 0 && <FranjaComercios comercios={comercios} cupon={null} wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} sinCta />}
+          {comercios.length > 0 && <FranjaComercios key={"fr" + (aperturaPorLink || "")} abrirId={aperturaPorLink} comercios={comercios} cupon={null} wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} sinCta />}
           {bIngresar}
           <div style={{ marginBottom: 14 }}>{bSumarse}</div>
           {bInstalar}

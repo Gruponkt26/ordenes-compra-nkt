@@ -15,7 +15,7 @@ Es solo tuyo. **No lo compartas** con nadie fuera de tu comercio: quien lo tenga
 - En la compu: guardalo en favoritos (⭐).
 - Si lo perdés, escribinos y te lo reenviamos.
 
-## 3. Qué vas a ver (4 pestañas)
+## 3. Qué vas a ver (5 pestañas)
 - **Mi tarjeta**: tu promo, tu horario, tu carta y tus novedades. Los cambios los revisamos y se publican.
 - **Canjear**: cuando un socio te muestra su cupón, escribí el código acá y confirmá.
 - **Mis números**: cuántos canjes tuviste, cuántos socios sumaste y tu reporte del mes.

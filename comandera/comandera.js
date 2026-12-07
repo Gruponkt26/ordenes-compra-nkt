@@ -35,6 +35,19 @@ const CMD = {
   altoDoble:   [GS, 0x21, 0x01],
   avanzar:     (n) => [ESC, 0x64, n],
   cortar:      [GS, 0x56, 0x42, 0x00], // corte parcial, avanzando el papel
+  // Código QR con los comandos propios de la impresora (GS ( k, modelo 2, corrección M): no hace falta ninguna librería.
+  // `tam` es el tamaño de cada cuadradito (de 1 a 16); 6 queda bien en papel de 80 mm.
+  qr: (texto, tam) => {
+    const datos = Array.from(Buffer.from(String(texto), "latin1"));
+    const n = datos.length + 3;
+    return [
+      GS, 0x28, 0x6b, 4, 0, 49, 65, 50, 0,                 // modelo 2
+      GS, 0x28, 0x6b, 3, 0, 49, 67, tam || 6,              // tamaño
+      GS, 0x28, 0x6b, 3, 0, 49, 69, 49,                    // corrección de errores M
+      GS, 0x28, 0x6b, n & 0xff, n >> 8, 49, 80, 48, ...datos, // guardar el texto
+      GS, 0x28, 0x6b, 3, 0, 49, 81, 48,                    // imprimirlo
+    ];
+  },
 };
 
 // Las térmicas no hablan UTF-8: cada acento hay que mandarlo con el byte que le
@@ -139,6 +152,14 @@ function armarControl(t, c) {
   linea(dosColumnas("Total:", dinero(t.total), W));
   crudo(CMD.negritaOff); crudo(CMD.normal);
   linea();
+  // QR para sumarse a la comunidad: el ticket de control es el que se lleva el cliente. Se apaga con --sin-qr.
+  if (t.qr) {
+    crudo(CMD.centro); crudo(CMD.negritaOn); linea("Sumate a la Comunidad PA Gastronomica"); crudo(CMD.negritaOff);
+    linea("y obtene beneficios en los comercios adheridos");
+    crudo(CMD.qr(t.qr, 6));
+    linea(String(t.qr).replace(/^https?:\/\//, ""));
+    linea();
+  }
   crudo(CMD.centro); crudo(CMD.negritaOn); linea("DOCUMENTO NO VALIDO COMO FACTURA"); crudo(CMD.negritaOff);
   crudo(CMD.avanzar(4));
   crudo(CMD.cortar);
@@ -353,6 +374,11 @@ function previsualizar(ticket, cfg) {
       const sig = bytes[i + 1];
       if (b === ESC && sig === 0x40) { i += 1; continue; }                       // init
       if (b === ESC && (sig === 0x74 || sig === 0x61 || sig === 0x45 || sig === 0x64)) { i += 2; continue; }
+      if (b === GS && sig === 0x28 && bytes[i + 2] === 0x6b) {                   // QR: en la vista previa se muestra el texto, no el dibujo
+        const largo = bytes[i + 3] + bytes[i + 4] * 256;
+        if (bytes[i + 5] === 49 && bytes[i + 6] === 80) texto += "\n        [ CODIGO QR: " + bytes.slice(i + 8, i + 5 + largo).toString("latin1") + " ]\n";
+        i += 4 + largo; continue;
+      }
       if (b === GS && sig === 0x21) { i += 2; continue; }                        // tamaño
       if (b === GS && sig === 0x56) { i += 3; continue; }                        // corte
       continue;

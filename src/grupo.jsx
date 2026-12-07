@@ -2758,6 +2758,77 @@ export function MovimientoComunidad(props) {
   );
 }
 
+// Socios dormidos: los que no canjearon un cupón (en un local o en un comercio) hace 30, 60 o 90 días, o que se sumaron y nunca canjearon.
+// Cada uno con su mensaje de WhatsApp ya escrito (se puede editar la plantilla). Se anota a quién ya se le escribió para no insistir.
+var PLANTILLA_DORMIDOS = "Hola {nombre}! 👋 Hace un tiempo que no te vemos por la Comunidad PA Gastronómica. {cupon} Mirá las novedades y los beneficios de hoy: {link}";
+function PanelDormidos(props) {
+  var tarjeta = props.tarjeta, reales = props.reales || [], cupones = props.cupones || [];
+  var [abierto, setAbierto] = useState(false);
+  var [dias, setDias] = useState(30);
+  var [ver, setVer] = useState("pendientes");
+  var [canjesCom, setCanjesCom] = useState([]);
+  var [contactos, setContactos] = useState({});   // {wsp: fecha ISO de cuando se le escribió}
+  var [plantilla, setPlantilla] = useState(function () { try { return localStorage.getItem("nkt_plantilla_dormidos") || PLANTILLA_DORMIDOS; } catch (e) { return PLANTILLA_DORMIDOS; } });
+  useEffect(function () {
+    cargarCanjesComercios().then(setCanjesCom);
+    leerAmbito("grupo_reactivacion").then(function (l) { var o = {}; (l || []).forEach(function (x) { if (x.wsp) o[x.wsp] = x.at; }); setContactos(o); });
+  }, []);
+  function ultimoCanje(wsp) {
+    var t = 0;
+    cupones.forEach(function (c) { if (c.wsp === wsp && c.estado === "usado" && c.usado_at) t = Math.max(t, new Date(c.usado_at).getTime() || 0); });
+    canjesCom.forEach(function (x) { if (x.wsp === wsp && !x.prueba) t = Math.max(t, new Date(x.at).getTime() || 0); });
+    return t;
+  }
+  var ahora = Date.now();
+  var dormidos = reales.map(function (m) {
+    var ult = ultimoCanje(m.wsp), alta = new Date(m.fecha || 0).getTime() || 0, ref = ult || alta;
+    return { m: m, ult: ult, dias: ref ? Math.floor((ahora - ref) / 864e5) : null };
+  }).filter(function (x) { return x.dias !== null && x.dias >= dias; }).sort(function (a, b) { return b.dias - a.dias; });
+  var escrito = function (m) { var t = contactos[m.wsp]; return t && (ahora - new Date(t).getTime()) < 30 * 864e5; };
+  var pend = dormidos.filter(function (x) { return !escrito(x.m); }), hechos = dormidos.filter(function (x) { return escrito(x.m); });
+  var lista = ver === "pendientes" ? pend : hechos;
+  function mensaje(m) {
+    var cp = cupones.find(function (c) { return c.wsp === m.wsp && estadoCupon(c) === "activo"; });
+    return plantilla.replace(/\{nombre\}/g, String(m.nombre || "").trim() || "").replace(/\{cupon\}/g, cp ? "Tu cupón " + cp.codigo + " sigue vigente." : "").replace(/\{link\}/g, urlGrupo()).replace(/ {2,}/g, " ").trim();
+  }
+  function marcar(m) {
+    var at = new Date().toISOString();
+    setContactos(function (o) { var n = { ...o }; n[m.wsp] = at; return n; });
+    guardarFila("react_" + m.wsp, "grupo_reactivacion", { wsp: m.wsp, nombre: nombreCompleto(m), at: at });
+  }
+  return (
+    <div style={tarjeta}>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} 😴 Socios dormidos <span style={{ fontWeight: 600, fontSize: 12, color: "#9A9A9A" }}>· {pend.length} para escribirles</span></div>
+      {abierto && (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ fontSize: 11.5, color: "#9A9A9A", lineHeight: 1.5, marginBottom: 8 }}>Socios que no canjearon ningún cupón desde hace un tiempo (o que se sumaron y nunca canjearon). Escribiles uno por uno con el mensaje ya armado: al tocar el botón se abre WhatsApp y queda anotado, así no se le insiste a nadie. Se les escribe como máximo una vez cada 30 días.</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8, alignItems: "center" }}>
+            <span style={{ fontSize: 11, color: "#8C8C8C" }}>Sin canjear hace</span>
+            {[30, 60, 90].map(function (d) { var on = dias === d; return <button key={d} onClick={function () { setDias(d); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#2A2A2A"), background: on ? "#D4A01722" : "none", color: on ? "#D4A017" : "#9A9A9A", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{d} días</button>; })}
+            <span style={{ width: 8 }} />
+            {[["pendientes", "Por escribir · " + pend.length], ["escritos", "Ya escritos · " + hechos.length]].map(function (t) { var on = ver === t[0]; return <button key={t[0]} onClick={function () { setVer(t[0]); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#4C9A5A" : "#2A2A2A"), background: on ? "#4C9A5A22" : "none", color: on ? "#4C9A5A" : "#9A9A9A", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>; })}
+          </div>
+          <div style={{ fontSize: 11, color: "#8C8C8C", marginBottom: 3 }}>Mensaje ({"{nombre}"}, {"{cupon}"} y {"{link}"} se completan solos)</div>
+          <textarea value={plantilla} onChange={function (e) { var v = e.target.value; setPlantilla(v); try { localStorage.setItem("nkt_plantilla_dormidos", v); } catch (x) {} }} rows={3} style={{ ...{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid #2A2A2A", background: "#111", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 12.5, marginBottom: 6 }, resize: "vertical" }} />
+          {lista.length === 0 && <div style={{ fontSize: 12, color: "#6E6E6E", padding: "6px 0" }}>{ver === "pendientes" ? "No hay socios dormidos para escribirles con este filtro." : "Todavía no le escribiste a nadie."}</div>}
+          {lista.slice(0, 50).map(function (x) {
+            var m = x.m, l = LOCALES_GRUPO.find(function (y) { return y.id === m.fav; });
+            return (
+              <div key={m.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 0", borderTop: "1px solid #161616", fontSize: 12.5 }}>
+                <div style={{ minWidth: 0 }}>
+                  <b>{nombreCompleto(m)}</b>{l ? <span style={{ color: l.color, fontSize: 11 }}> · {l.emoji} {l.nombre}</span> : null}
+                  <div style={{ fontSize: 11, color: "#8C8C8C" }}>{x.ult ? "Último canje hace " + x.dias + " días" : "Nunca canjeó · se sumó hace " + x.dias + " días"}{contactos[m.wsp] ? " · ✓ le escribiste el " + new Date(contactos[m.wsp]).toLocaleDateString("es-AR") : ""}</div>
+                </div>
+                <a href={linkWsp(m.wsp, mensaje(m))} target="_blank" rel="noreferrer" onClick={function () { marcar(m); }} style={{ flexShrink: 0, padding: "6px 11px", borderRadius: 8, background: escrito(m) ? "none" : "#25D366", border: escrito(m) ? "1px solid #2A2A2A" : "none", color: escrito(m) ? "#9A9A9A" : "#08240f", fontSize: 11.5, fontWeight: 800, textDecoration: "none" }}>{escrito(m) ? "💬 Otra vez" : "💬 Escribirle"}</a>
+              </div>
+            );
+          })}
+          {lista.length > 50 && <div style={{ fontSize: 11, color: "#6E6E6E", marginTop: 6 }}>Se muestran los 50 más dormidos; a medida que les escribas aparecen los siguientes.</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 export function PanelComunidad() {
   var [cfg, setCfg] = useState(CONFIG_VACIA);
   var [miembros, setMiembros] = useState(null);
@@ -3243,6 +3314,7 @@ export function PanelComunidad() {
         {canjeados.length > 0 && <button onClick={csvCanjeados} style={{ marginTop: 12, padding: "7px 13px", borderRadius: 8, border: "1px solid #333", background: "#161616", color: "#F0EDE8", fontSize: 12, cursor: "pointer" }}>⬇️ Bajar canjeados (Excel)</button>}
       </div>
 
+      <PanelDormidos tarjeta={tarjeta} reales={reales} cupones={cupones} />
       <div style={tarjeta}>
         <div onClick={function () { setVerSoc(!verSoc); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800, marginBottom: verSoc ? 6 : 0 }}>{verSoc ? "▾ " : "▸ "}👥 La comunidad · {miembros === null ? "…" : reales.length + " miembro" + (reales.length === 1 ? "" : "s")}{pruebas.length > 0 ? " (+ " + pruebas.length + " de prueba)" : ""}<span style={{ fontWeight: 600, color: "#6E6E6E", fontSize: 11.5 }}> · {verSoc ? "ocultar" : "ver"}</span></div>
         {verSoc && (<div>

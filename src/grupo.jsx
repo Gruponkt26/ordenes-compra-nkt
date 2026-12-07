@@ -1242,10 +1242,9 @@ function PanelInvitarComercios(props) {
     <div>
       <div style={tarjeta}>
         <div style={{ fontSize: 14, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>🤝 Invitar comercios</div>
-        <div style={{ fontSize: 12, color: "#9A9A9A", lineHeight: 1.5 }}>Todo para sumar comercios: el video de cómo entrar a su portal, la propuesta, las placas y los mensajes de WhatsApp listos para copiar. Para dar de alta o invitar a un comercio, usá «Comercios adheridos» al final de la pestaña Comunidad.</div>
+        <div style={{ fontSize: 12, color: "#9A9A9A", lineHeight: 1.5 }}>Todo para sumar comercios (los que ya están activos, con su link y su panel, están en la pestaña «🏪 Comercios activos»): el video de cómo entrar a su portal, la propuesta, las placas y los mensajes de WhatsApp listos para copiar. Para dar de alta o invitar a un comercio, usá «Comercios adheridos» al final de la pestaña Comunidad.</div>
         <input value={nom} onChange={function (e) { setNom(e.target.value); }} placeholder="Nombre del comercio o de la persona (reemplaza a [nombre])" style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #2A2A2A", background: "#111", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 12, width: "100%", boxSizing: "border-box" }} />
       </div>
-      <DirectorioComerciosActivos tarjeta={tarjeta} />
       <div style={tarjeta}>
         <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>🎬 Video: cómo entrar a tu portal</div>
         <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>24 segundos, sin sonido. Se lo mandás al comercio cuando ya está adherido, junto con su link privado (botón «🔗 Link» de su fila en Comercios adheridos).</div>
@@ -2936,13 +2935,14 @@ export function PanelComunidad() {
   useEffect(function () { contarSociosComunidad().then(function (n) { if (n > 0) setSociosInv(n); }).catch(function () {}); }, []);
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-        {[["comunidad", "📊 Comunidad"], ["invitar", "🤝 Invitar comercios"]].map(function (t) {
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        {[["comunidad", "📊 Comunidad"], ["activos", "🏪 Comercios activos"], ["invitar", "🤝 Invitar comercios"]].map(function (t) {
           var on = pestana === t[0];
-          return <button key={t[0]} onClick={function () { setPestana(t[0]); }} style={{ flex: 1, padding: "9px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#1E1E1E"), background: on ? "#D4A01722" : "#111", color: on ? "#E5C467" : "#8C8C8C", fontFamily: "'Inter',sans-serif", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>;
+          return <button key={t[0]} onClick={function () { setPestana(t[0]); }} style={{ flex: "1 1 130px", padding: "9px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#1E1E1E"), background: on ? "#D4A01722" : "#111", color: on ? "#E5C467" : "#8C8C8C", fontFamily: "'Inter',sans-serif", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>;
         })}
       </div>
       <div style={{ display: pestana === "comunidad" ? "block" : "none" }}><PanelComunidadGeneral /></div>
+      {pestana === "activos" && <DirectorioComerciosActivos tarjeta={tarjetaInv} />}
       {pestana === "invitar" && <PanelInvitarComercios tarjeta={tarjetaInv} socios={sociosInv} />}
     </div>
   );

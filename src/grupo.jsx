@@ -1148,6 +1148,142 @@ function PanelControlComercios(props) {
     </div>
   );
 }
+// Directorio de los comercios activos de la comunidad: su link privado al portal, su link para compartir, su tarjeta, su semáforo y los envíos por WhatsApp.
+// Todo comercio nuevo aparece acá solo; lo que se vaya sumando para los comercios se agrega a la botonera de cada fila.
+function DirectorioComerciosActivos(props) {
+  var tarjeta = props.tarjeta;
+  var [d, setD] = useState(null);
+  var [msg, setMsg] = useState("");
+  var [abierto, setAbierto] = useState(true);
+  var [q, setQ] = useState("");
+  useEffect(function () {
+    Promise.all([cargarComercios(false), cargarCanjesComercios(), cargarSociosPorComercio(), cargarOpinionesComercios(), cargarReclamos(), cargarNovedadesComercios(), cargarOfertasPremio(), cargarPremios(true)]).then(function (r) {
+      setD({ coms: r[0], canjes: r[1], socios: r[2], ops: r[3], recl: r[4], novs: r[5], ofertas: r[6], premios: r[7] });
+    }).catch(function () { setD({ coms: [], canjes: [], socios: {}, ops: [], recl: [], novs: [], ofertas: [], premios: [] }); });
+  }, []);
+  function aviso(t) { setMsg(t); setTimeout(function () { setMsg(""); }, 4500); }
+  function linkPortal(c) {
+    return leerPauta("comkey_" + c.id).then(function (k) {
+      var tk = k && k.token ? Promise.resolve(k.token) : (function () { var t = nuevoToken(); return guardarFila("comkey_" + c.id, "grupo_comercio_key", { token: t }).then(function () { return t; }); })();
+      return tk.then(function (t) { return window.location.origin + "/comercio/?c=" + encodeURIComponent(c.id) + "&k=" + t; });
+    });
+  }
+  function copiar(url, ok) {
+    var aMano = function () { window.prompt("Copiá este link:", url); };
+    try { navigator.clipboard.writeText(url).then(function () { aviso(ok); }, aMano); } catch (e) { aMano(); }
+  }
+  function copiarPortal(c) { linkPortal(c).then(function (u) { copiar(u, "✓ Link del portal de " + c.nombre + " copiado. Es privado: mandáselo solo a él."); }); }
+  function linkCompartir(c) { return window.location.origin + "/grupo/?de=" + encodeURIComponent(c.id) + "&c=" + encodeURIComponent(c.id); }
+  function mandarTutorial(c) {
+    if (!c.wsp) { aviso("«" + c.nombre + "» no tiene WhatsApp cargado."); return; }
+    var w = window.open("", "_blank");   // se abre ya, en el clic: si se abriera después de esperar el link, el navegador la bloquearía
+    linkPortal(c).then(function (u) {
+      var m = MENSAJES_COMERCIOS.find(function (x) { return x.id === "tut"; });
+      var txt = (m ? m.texto : "[link]").replace(/\[nombre\]/g, c.nombre).replace(/\[link\]/g, u) + "\n\n🎬 Video de 24 segundos: " + window.location.origin + "/material/tutorial-portal-comercio.mp4";
+      var url = linkWsp(c.wsp, txt);
+      if (w) w.location.href = url; else window.location.href = url;
+    });
+  }
+  var filas = d ? d.coms.filter(function (c) { return c.activo !== false; }).map(function (c) { return filaControl(c, d); }) : [];
+  var buscado = q.trim().toLowerCase();
+  var vistas = filas.filter(function (f) { return !buscado || String(f.c.nombre).toLowerCase().indexOf(buscado) >= 0; }).sort(function (a, b) { return a.nivel - b.nivel || String(a.c.nombre).localeCompare(String(b.c.nombre), "es"); });
+  var COL = ["#E0714A", "#D4A017", "#4C9A5A"], PUNTO = ["🔴", "🟡", "🟢"];
+  var bt = { padding: "6px 10px", borderRadius: 7, border: "1px solid #2A2A2A", background: "none", color: "#C8C8C8", fontSize: 11.5, cursor: "pointer", textDecoration: "none", fontFamily: "'Inter',sans-serif" };
+  return (
+    <div style={tarjeta}>
+      <div onClick={function () { setAbierto(!abierto); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{abierto ? "▾" : "▸"} 🏪 Comercios activos en la comunidad{d ? <span style={{ marginLeft: 8, fontWeight: 700, fontSize: 12, color: "#8C8C8C" }}>{filas.length}</span> : null}</div>
+      {abierto && (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>Cada comercio activo con su link privado al portal, su link para compartir, su tarjeta y su semáforo. Los comercios nuevos aparecen solos cuando se aprueban.</div>
+          {d && filas.length > 6 && <input value={q} onChange={function (e) { setQ(e.target.value); }} placeholder="Buscar comercio…" style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #2A2A2A", background: "#111", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 12, width: "100%", boxSizing: "border-box", marginBottom: 8 }} />}
+          {!d && <div style={{ fontSize: 12, color: "#8C8C8C" }}>Cargando…</div>}
+          {d && filas.length === 0 && <div style={{ fontSize: 12, color: "#8C8C8C" }}>Todavía no hay comercios activos.</div>}
+          {vistas.map(function (f) {
+            var c = f.c;
+            return (
+              <div key={c.id} style={{ borderLeft: "4px solid " + COL[f.nivel], background: "#101010", borderRadius: 10, padding: "9px 11px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+                  <div style={{ fontSize: 14, fontWeight: 800 }}>{PUNTO[f.nivel]} {c.nombre}</div>
+                  <div style={{ fontSize: 11, color: "#8C8C8C" }}>{f.dias === null ? "alta sin fecha" : f.dias + " día" + (f.dias === 1 ? "" : "s") + " en la comunidad"}</div>
+                </div>
+                <div style={{ fontSize: 11.5, color: "#9A9A9A", margin: "4px 0" }}>{f.promo ? "🎟️ " + f.promo : "🎟️ sin promo vigente"} · 👥 {f.sociosTotal} socio{f.sociosTotal === 1 ? "" : "s"} · 🎫 {f.rep.canjes} canje{f.rep.canjes === 1 ? "" : "s"} este mes · {f.ops.n ? "★ " + f.ops.prom.toFixed(1).replace(".", ",") : "sin opiniones"}</div>
+                {f.rojas.map(function (a) { return <div key={a} style={{ fontSize: 11.5, color: "#E0714A", fontWeight: 700 }}>🔴 {a}</div>; })}
+                {f.amarillas.map(function (a) { return <div key={a} style={{ fontSize: 11.5, color: "#D4A017", fontWeight: 700 }}>🟡 {a}</div>; })}
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 7 }}>
+                  <button onClick={function () { copiarPortal(c); }} style={bt}>🔗 Link del portal</button>
+                  <button onClick={function () { copiar(linkCompartir(c), "✓ Link para compartir de " + c.nombre + " copiado."); }} style={bt}>📣 Link para compartir</button>
+                  <a href={"/grupo/?c=" + encodeURIComponent(c.id)} target="_blank" rel="noreferrer" style={bt}>👁️ Ver su tarjeta</a>
+                  <button onClick={function () { mandarTutorial(c); }} style={{ ...bt, border: "1px solid #25D36688", background: "#25D36622", color: "#6FE0A0" }}>🎬 Mandar tutorial</button>
+                  {c.wsp && <a href={linkWsp(c.wsp, textoReporteComercio(c.nombre, armarReporteComercio(c.id, d.canjes, d.socios[c.id], d.ops, mesAnteriorClave(mesClave()))))} target="_blank" rel="noreferrer" style={{ ...bt, border: "1px solid #1A6B8A88", color: "#7FC4DE" }}>📊 Mandar reporte</a>}
+                </div>
+              </div>
+            );
+          })}
+          {msg && <div style={{ fontSize: 12, color: "#4C9A5A", marginTop: 4 }}>{msg}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+function PanelInvitarComercios(props) {
+  var tarjeta = props.tarjeta;
+  var [nom, setNom] = useState("");
+  var [copiado, setCopiado] = useState("");
+  var videoUrl = window.location.origin + "/material/tutorial-portal-comercio.mp4";
+  function llenar(texto) { return texto.replace(/\[nombre\]/g, nom.trim() || "[nombre]").replace(/\{socios\}/g, String(props.socios > 0 ? props.socios : 70)).replace(/\{video\}/g, videoUrl); }
+  function copiar(id, txt) {
+    var aMano = function () { window.prompt("Copiá este mensaje:", txt); };
+    try { navigator.clipboard.writeText(txt).then(function () { setCopiado(id); setTimeout(function () { setCopiado(""); }, 3000); }, aMano); } catch (e) { aMano(); }
+  }
+  function porWsp(txt) { window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank"); }
+  var btn = { padding: "9px 13px", borderRadius: 8, border: "1px solid #3A7D4488", background: "#3A7D4422", color: "#8FD19A", fontSize: 12.5, fontWeight: 700, textDecoration: "none", cursor: "pointer", fontFamily: "'Inter',sans-serif" };
+  var msgVideo = llenar("Hola [nombre]! Te dejo un video cortito (24 segundos) para que veas cómo entrar a tu portal de la Comunidad PA Gastronómica: {video}\n\nSe entra con tu link privado, sin usuario ni contraseña. Guardalo en la pantalla de inicio de tu celular para tenerlo a mano. Cualquier duda me escribís 🙌");
+  return (
+    <div>
+      <div style={tarjeta}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#D4A017", marginBottom: 4 }}>🤝 Invitar comercios</div>
+        <div style={{ fontSize: 12, color: "#9A9A9A", lineHeight: 1.5 }}>Todo para sumar comercios (los que ya están activos, con su link y su panel, están en la pestaña «🏪 Comercios activos»): el video de cómo entrar a su portal, la propuesta, las placas y los mensajes de WhatsApp listos para copiar. Para dar de alta o invitar a un comercio, usá «Comercios adheridos» al final de la pestaña Comunidad.</div>
+        <input value={nom} onChange={function (e) { setNom(e.target.value); }} placeholder="Nombre del comercio o de la persona (reemplaza a [nombre])" style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #2A2A2A", background: "#111", color: "#F0EDE8", fontFamily: "'Inter',sans-serif", fontSize: 12, width: "100%", boxSizing: "border-box" }} />
+      </div>
+      <div style={tarjeta}>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>🎬 Video: cómo entrar a tu portal</div>
+        <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>24 segundos, sin sonido. Se lo mandás al comercio cuando ya está adherido, junto con su link privado (botón «🔗 Link» de su fila en Comercios adheridos).</div>
+        <video src="/material/tutorial-portal-comercio.mp4" controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 260, borderRadius: 12, background: "#000", display: "block", marginBottom: 10 }} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button onClick={function () { porWsp(msgVideo); }} style={{ ...btn, border: "1px solid #25D36688", background: "#25D36622", color: "#6FE0A0" }}>💬 Mandar por WhatsApp</button>
+          <button onClick={function () { copiar("video", msgVideo); }} style={btn}>{copiado === "video" ? "✓ Copiado" : "📋 Copiar mensaje con el link"}</button>
+          <a href="/material/tutorial-portal-comercio.mp4" download="tutorial-portal-comercio.mp4" target="_blank" rel="noreferrer" style={btn}>⬇️ Descargar video</a>
+        </div>
+        <div style={{ fontSize: 11, color: "#6E6E6E", marginTop: 8, lineHeight: 1.45 }}>«Mandar por WhatsApp» manda el mensaje con el link del video. Si preferís el video como archivo adjunto, descargalo y adjuntalo vos.</div>
+      </div>
+      <div style={tarjeta}>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>📁 Material</div>
+        <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>La propuesta va cuando ya mostraron interés; las placas, en redes y mensajes.</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {[["/material/Propuesta-Comunidad-PA-Gastronomica.pdf", "📄 Propuesta (PDF)", "Propuesta-Comunidad-PA-Gastronomica.pdf"], ["/material/placa-comercios-cuadrada.png", "🖼️ Placa cuadrada", "placa-comercios-cuadrada.png"], ["/material/placa-comercios-historia.png", "📱 Placa para historias", "placa-comercios-historia.png"]].map(function (a) {
+            return <a key={a[0]} href={a[0]} download={a[2]} target="_blank" rel="noreferrer" style={btn}>{a[1]}</a>;
+          })}
+        </div>
+      </div>
+      <div style={tarjeta}>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>💬 Mensajes de WhatsApp</div>
+        {MENSAJES_COMERCIOS.map(function (m) {
+          var vista = llenar(m.texto);
+          return (
+            <div key={m.id} style={{ borderTop: "1px solid #161616", padding: "8px 0" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800 }}>{m.titulo}</div>
+              {m.cuando && <div style={{ fontSize: 11, color: "#8C8C8C" }}>{m.cuando}</div>}
+              <div style={{ fontSize: 12, color: "#C8C8C8", lineHeight: 1.45, background: "#0E0E0E", borderRadius: 8, padding: "7px 9px", margin: "5px 0", whiteSpace: "pre-wrap" }}>{vista}</div>
+              {m.pendiente ? <div style={{ fontSize: 11.5, color: "#E5C467" }}>⏳ {m.pendiente}</div>
+                : <button onClick={function () { copiar(m.id, vista); }} style={{ padding: "6px 12px", borderRadius: 7, border: "1px solid #25D36688", background: "#25D36622", color: "#6FE0A0", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{copiado === m.id ? "✓ Copiado" : "📋 Copiar"}</button>}
+            </div>
+          );
+        })}
+        <div style={{ fontSize: 11, color: "#6E6E6E", marginTop: 6, lineHeight: 1.45 }}>La cantidad de socios sale de la comunidad de hoy. No prometas fechas ni precios de la cadetería, y no inventes el valor de la cuota mientras no esté definido.</div>
+      </div>
+    </div>
+  );
+}
 function PanelComerciosRed(props) {
   var tarjeta = props.tarjeta;
   var [lista, setLista] = useState(null);
@@ -1156,14 +1292,6 @@ function PanelComerciosRed(props) {
   var [msg, setMsg] = useState("");
   var [subiendo, setSubiendo] = useState(false);
   var [sociosQR, setSociosQR] = useState({});   // socios que se sumaron por el QR de cada comercio
-  var [verMat, setVerMat] = useState(false);       // «Material para comercios»: cerrado hasta que se toca
-  var [nomMat, setNomMat] = useState("");          // el nombre que reemplaza a [nombre] en los mensajes
-  var [copiadoMat, setCopiadoMat] = useState("");
-  function copiarMensaje(m) {
-    var txt = m.texto.replace(/\[nombre\]/g, nomMat.trim() || "[nombre]").replace(/\{socios\}/g, String(props.socios > 0 ? props.socios : 70));
-    var aMano = function () { window.prompt("Copiá este mensaje:", txt); };
-    try { navigator.clipboard.writeText(txt).then(function () { setCopiadoMat(m.id); setTimeout(function () { setCopiadoMat(""); }, 3000); }, aMano); } catch (e) { aMano(); }
-  }
   var [cambios, setCambios] = useState({});      // lo que cada comercio pidió cambiar desde su portal
   var [reclamos, setReclamos] = useState([]);    // para marcar a los comercios con reclamos en los últimos 30 días
   var [novs, setNovs] = useState([]);            // novedades que mandaron los comercios (las pendientes se aprueban acá)
@@ -1478,36 +1606,7 @@ function PanelComerciosRed(props) {
           {!form && <button onClick={enviarLinkComunidad} style={{ marginTop: 8, marginRight: 8, padding: "9px 14px", borderRadius: 8, border: "1px solid #25D36688", background: "#25D36622", color: "#6FE0A0", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>📲 Enviar link de la comunidad</button>}
           {!form && <button onClick={invitar} style={{ marginTop: 8, marginRight: 8, padding: "9px 14px", borderRadius: 8, border: "1px solid #3A7D4488", background: "#3A7D4422", color: "#8FD19A", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>🔗 Invitar a un comercio nuevo</button>}
           {!form && <button onClick={nuevo} style={{ marginTop: 8, padding: "9px 14px", borderRadius: 8, border: "1px solid #1A6B8A88", background: "#1A6B8A22", color: "#7FC4DE", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>+ Sumar un comercio</button>}
-          {!form && (
-            <div style={{ marginTop: 14, borderTop: "1px solid #1E1E1E", paddingTop: 10 }}>
-              <div onClick={function () { setVerMat(!verMat); }} style={{ cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{verMat ? "▾" : "▸"} 📁 Material para comercios</div>
-              {verMat && (
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45, marginBottom: 8 }}>Para mandar a los comercios que quieren sumarse. La propuesta va cuando ya mostraron interés; las placas, en redes y mensajes.</div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[["/material/Propuesta-Comunidad-PA-Gastronomica.pdf", "📄 Propuesta (PDF)", "Propuesta-Comunidad-PA-Gastronomica.pdf"], ["/material/placa-comercios-cuadrada.png", "🖼️ Placa cuadrada", "placa-comercios-cuadrada.png"], ["/material/placa-comercios-historia.png", "📱 Placa para historias", "placa-comercios-historia.png"]].map(function (a) {
-                      return <a key={a[0]} href={a[0]} download={a[2]} target="_blank" rel="noreferrer" style={{ padding: "9px 13px", borderRadius: 8, border: "1px solid #3A7D4488", background: "#3A7D4422", color: "#8FD19A", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>{a[1]}</a>;
-                    })}
-                  </div>
-                  <div style={{ fontSize: 12, fontWeight: 800, margin: "14px 0 4px" }}>💬 Mensajes de WhatsApp</div>
-                  <input value={nomMat} onChange={function (e) { setNomMat(e.target.value); }} placeholder="Nombre del comercio o de la persona (reemplaza a [nombre])" style={{ ...sel, marginBottom: 8 }} />
-                  {MENSAJES_COMERCIOS.map(function (m) {
-                    var vista = m.texto.replace(/\[nombre\]/g, nomMat.trim() || "[nombre]").replace(/\{socios\}/g, String(props.socios > 0 ? props.socios : 70));
-                    return (
-                      <div key={m.id} style={{ borderTop: "1px solid #161616", padding: "8px 0" }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 800 }}>{m.titulo}</div>
-                        {m.cuando && <div style={{ fontSize: 11, color: "#8C8C8C" }}>{m.cuando}</div>}
-                        <div style={{ fontSize: 12, color: "#C8C8C8", lineHeight: 1.45, background: "#0E0E0E", borderRadius: 8, padding: "7px 9px", margin: "5px 0" }}>{vista}</div>
-                        {m.pendiente ? <div style={{ fontSize: 11.5, color: "#E5C467" }}>⏳ {m.pendiente}</div>
-                          : <button onClick={function () { copiarMensaje(m); }} style={{ padding: "6px 12px", borderRadius: 7, border: "1px solid #25D36688", background: "#25D36622", color: "#6FE0A0", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{copiadoMat === m.id ? "✓ Copiado" : "📋 Copiar"}</button>}
-                      </div>
-                    );
-                  })}
-                  <div style={{ fontSize: 11, color: "#6E6E6E", marginTop: 6, lineHeight: 1.45 }}>La cantidad de socios sale de la comunidad de hoy. No prometas fechas ni precios de la cadetería, y no inventes el valor de la cuota mientras no esté definido.</div>
-                </div>
-              )}
-            </div>
-          )}
+          {!form && <div style={{ marginTop: 12, fontSize: 11.5, color: "#8C8C8C", lineHeight: 1.45 }}>📁 La propuesta, las placas, los mensajes y el video tutorial para comercios están en la pestaña «🤝 Invitar comercios» (arriba).</div>}
           {form && (
             <div style={{ marginTop: 10, borderTop: "1px solid #1A1A1A", paddingTop: 10 }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 6 }}>{(lista || []).some(function (c) { return c.id === form.id; }) ? "Editar comercio" : "Nuevo comercio"}</div>
@@ -2830,6 +2929,26 @@ function PanelDormidos(props) {
   );
 }
 export function PanelComunidad() {
+  var [pestana, setPestana] = useState("comunidad");
+  var [sociosInv, setSociosInv] = useState(0);
+  var tarjetaInv = { background: "#0F0F0F", border: "1px solid #1E1E1E", borderRadius: 14, padding: "14px 16px", marginBottom: 12 };
+  useEffect(function () { contarSociosComunidad().then(function (n) { if (n > 0) setSociosInv(n); }).catch(function () {}); }, []);
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        {[["comunidad", "📊 Comunidad"], ["activos", "🏪 Comercios activos"], ["invitar", "🤝 Invitar comercios"]].map(function (t) {
+          var on = pestana === t[0];
+          return <button key={t[0]} onClick={function () { setPestana(t[0]); }} style={{ flex: "1 1 130px", padding: "9px", borderRadius: 8, border: "1px solid " + (on ? "#D4A017" : "#1E1E1E"), background: on ? "#D4A01722" : "#111", color: on ? "#E5C467" : "#8C8C8C", fontFamily: "'Inter',sans-serif", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{t[1]}</button>;
+        })}
+      </div>
+      <div style={{ display: pestana === "comunidad" ? "block" : "none" }}><PanelComunidadGeneral /></div>
+      {pestana === "activos" && <DirectorioComerciosActivos tarjeta={tarjetaInv} />}
+      {pestana === "invitar" && <PanelInvitarComercios tarjeta={tarjetaInv} socios={sociosInv} />}
+    </div>
+  );
+}
+function PanelComunidadGeneral() {
+
   var [cfg, setCfg] = useState(CONFIG_VACIA);
   var [miembros, setMiembros] = useState(null);
   var [apps, setApps] = useState({});          // quién abrió la app instalada: {wsp: registro}

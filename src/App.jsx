@@ -21782,8 +21782,15 @@ function PanelCierre(p) {
   // se note— para no perder el retiro ni crear una segunda fila del mismo día.
   function abrirNuevo(){
     if(diaFaltante){
-      setForm({...formVacio,fecha:diaFaltante});
-      setEditId(null);
+      // Si ese día atrasado ya tenía un retiro suelto (fila sin ventas), el cierre completa ESA fila: no se crea una segunda del mismo día.
+      var filaRetiroDia=cierresLocal.find(function(c){return c.fecha===diaFaltante&&!esCierreReal(c)&&(parseFloat(c.retiro_caja||0)||0)!==0;});
+      if(filaRetiroDia){
+        setForm({...formVacio,fecha:diaFaltante,retiro_caja:String(filaRetiroDia.retiro_caja||""),retiro_caja_nota:filaRetiroDia.retiro_caja_nota||""});
+        setEditId(filaRetiroDia.id);
+      } else {
+        setForm({...formVacio,fecha:diaFaltante});
+        setEditId(null);
+      }
     } else if(hoyEsSoloRetiro){
       setForm({...formVacio,retiro_caja:String(hoyDataCruda.retiro_caja||""),retiro_caja_nota:hoyDataCruda.retiro_caja_nota||""});
       setEditId(hoyDataCruda.id);
@@ -21834,8 +21841,14 @@ function PanelCierre(p) {
     if(!editId&&cierresLocal.some(function(c){return c.fecha===form.fecha&&turnoDeCierre(c)===tn&&esCierreReal(c);})&&!window.confirm("Ya hay un cierre del turno "+(tn==="mediodia"?"mediodía":"noche")+" del "+fmtDate(form.fecha)+". ¿Cargar otro igual?"))return;
     var total=calcTotal(form);
     if(total===0&&!sinVentas){alert("Cargá al menos un medio de pago para guardar el cierre, o tocá «Sin ventas» si hoy no se vendió nada.");return;}
+    // Si se llegó a este cierre por otro camino (por ejemplo cambiando la fecha) y ese día tenía solo un retiro suelto, se completa esa fila y el retiro se conserva.
+    var filaSuelta=!editId?cierresLocal.find(function(c){return c.fecha===form.fecha&&!esCierreReal(c)&&(parseFloat(c.retiro_caja||0)||0)!==0;}):null;
+    if(filaSuelta){
+      var rForm=parseFloat(form.retiro_caja)||0, rFila=parseFloat(filaSuelta.retiro_caja)||0;
+      form={...form,retiro_caja:String(rForm+rFila),retiro_caja_nota:[filaSuelta.retiro_caja_nota,form.retiro_caja_nota].filter(Boolean).join(" · ")};
+    }
     var cierre={
-      id: editId || (localId+"_"+form.fecha+"_"+(form.turno||turnoAhora)+"_"+String(Date.now())),
+      id: editId || (filaSuelta?filaSuelta.id:null) || (localId+"_"+form.fecha+"_"+(form.turno||turnoAhora)+"_"+String(Date.now())),
       local:localId,
       fecha:form.fecha,
       total_ventas:total,

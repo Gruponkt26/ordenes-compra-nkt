@@ -14108,6 +14108,102 @@ function PanelFichar(p){
 
 // Los PINs, que carga administración. Cuatro números por persona: no es una contraseña, es
 // lo que hace falta para que "marcá vos por mí" deje de ser gratis. Alcanza para eso.
+// Novedades del día, empleado por empleado: quién no marcó, quién llegó tarde, quién se fue antes, quién quedó sin salida y quién está a horario.
+// Usa las mismas reglas que la ficha de cada uno (jornada, cambios de turno, vacaciones, tolerancia).
+function PanelNovedadesFichaje(p){
+  var fichajes=p.fichajes||[], empleados=(p.empleados||[]).filter(function(e){return e.activo!==false;});
+  var hoy=fechaLocal();
+  var [dia,setDia]=useState("hoy");   // hoy | ayer | antes (anteayer)
+  var [localF,setLocalF]=useState("all");
+  var [soloProb,setSoloProb]=useState(false);
+  var f=dia==="hoy"?hoy:fechaLocal(new Date(Date.now()-(dia==="ayer"?1:2)*86400000));
+  var ahora=Date.now();
+  var sinJornada=0;
+  function hh(m){ try{ return horaLocal(new Date(m)); }catch(e){ return ""; } }
+  var filas=[];
+  empleados.filter(function(e){return localF==="all"||e.local===localF;}).forEach(function(e){
+    if(!jornadaDe(e)){ sinJornada++; return; }
+    if(e.fecha_alta&&f<String(e.fecha_alta).substring(0,10))return;
+    var t=turnoDe(e,f); if(!t)return;
+    var vac=(p.vacaciones||[]).find(function(v){return v.empleado_id===e.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);});
+    var jor=jornadasDe(fichajes.filter(function(x){return x.empleado_id===e.id;})).filter(function(j){var r=j.entrada||j.salida; return r&&String(r.fecha).substring(0,10)===f;});
+    var j=jor[0]||null;
+    var just=(p.justificativos||[]).find(function(x){return x.empleado_id===e.id&&x.fecha===f;});
+    var cat, txt, det="", ord;
+    var ini=t.franco?null:new Date(f+"T"+t.desde+":00"), fin=t.franco?null:new Date(f+"T"+t.hasta+":00");
+    if(fin&&fin<=ini)fin=new Date(fin.getTime()+86400000);
+    var tol=toleranciaDe(f);
+    if(vac){ cat="ausente"; txt="🏖️ De vacaciones / licencia"; det=vac.notas?String(vac.notas).replace(/^\[[^\]]*\]\s*/,""):""; ord=6; }
+    else if(t.franco&&!(j&&j.entrada)){ cat="franco"; txt="😴 Franco"; ord=7; }
+    else if(j&&j.entrada){
+      var dT=t.franco?0:Math.round((new Date(j.entrada.momento)-ini)/60000);
+      var entro=hh(j.entrada.momento);
+      var partes=[], mal=false;
+      if(t.franco){ partes.push("Trabajó en su franco (entró "+entro+")"); cat="franco_trab"; ord=5; }
+      else if(dT>tol){ partes.push("🕒 Llegó tarde: +"+dT+" min (entró "+entro+", le tocaba "+t.desde+")"); cat="tarde"; mal=true; ord=2; }
+      else { partes.push("✅ Llegó a horario ("+entro+")"); cat="ok"; ord=5; }
+      if(!j.salida){
+        if(fin&&ahora>fin.getTime()+3600000){ partes.push("⚠️ Sin salida marcada"); cat="sinsalida"; ord=Math.min(ord,1); mal=true; }
+        else partes.push("trabajando ahora");
+      } else if(fin){
+        var dA=Math.round((fin-new Date(j.salida.momento))/60000);
+        if(dA>tol){ partes.push("salió "+dA+" min antes ("+hh(j.salida.momento)+")"); if(cat==="ok"){cat="antes";ord=3;} mal=true; }
+        else partes.push("salió "+hh(j.salida.momento));
+      }
+      txt=partes[0]; det=partes.slice(1).join(" · ");
+    }
+    else {
+      // Sin entrada: si el día es hoy, recién es falta cuando pasó la hora de entrada más la tolerancia.
+      if(f===hoy&&ahora<=ini.getTime()+tol*60000){ cat="espera"; txt="⏳ Todavía no es su hora (entra "+t.desde+")"; ord=6; }
+      else if(f>=hoy&&FICHAJE_DESDE&&f<FICHAJE_DESDE){ cat="espera"; txt="—"; ord=8; }
+      else {
+        cat="nomarco"; ord=0;
+        txt="🚫 No marcó"+(f===hoy?" (debía entrar a las "+t.desde+")":" (le tocaba "+t.desde+" a "+t.hasta+")");
+        if(just)det=just.estado==="pendiente"?"Justificativo en revisión"+(just.motivo?": “"+just.motivo+"”":""):just.estado==="aprobado"?"Falta justificada"+(just.motivo?": “"+just.motivo+"”":""):"Justificativo rechazado";
+        if(just&&just.estado==="aprobado"){ cat="justificada"; ord=4; }
+      }
+    }
+    filas.push({e:e,cat:cat,txt:txt,det:det,ord:ord});
+  });
+  filas.sort(function(a,b){return a.ord-b.ord||String(a.e.nombre).localeCompare(String(b.e.nombre),"es");});
+  var cuenta=function(cs){return filas.filter(function(x){return cs.indexOf(x.cat)>=0;}).length;};
+  var nNo=cuenta(["nomarco"]), nTarde=cuenta(["tarde"]), nSin=cuenta(["sinsalida"]), nAntes=cuenta(["antes"]), nOk=cuenta(["ok","franco_trab"]);
+  var vistas=soloProb?filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0;}):filas;
+  var COL={nomarco:"#E0714A",sinsalida:"#E0714A",tarde:"#E07B00",antes:"#D4A017",justificada:"#3A7D44",ok:"#4C9A5A",franco_trab:"#4C9A5A",ausente:"#6E6E6E",franco:"#6E6E6E",espera:"#6E6E6E"};
+  var sel={padding:"8px 11px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:12.5};
+  var chip=function(n,t,c){return <span style={{padding:"4px 10px",borderRadius:20,border:"1px solid "+(n>0?c:"#2A2A2A"),background:n>0?c+"22":"none",color:n>0?c:"#6E6E6E",fontSize:12,fontWeight:700}}>{n} {t}</span>;};
+  return(
+    <div style={{fontFamily:"'Inter',sans-serif"}}>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10,alignItems:"center"}}>
+        {[["hoy","Hoy"],["ayer","Ayer"],["antes","Anteayer"]].map(function(x){var on=dia===x[0]; return <button key={x[0]} onClick={function(){setDia(x[0]);}} style={{padding:"7px 14px",borderRadius:20,border:"1px solid "+(on?"#8B6BB8":"#2A2A2A"),background:on?"#8B6BB822":"#111",color:on?"#B79CE0":"#8C8C8C",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>{x[1]}</button>;})}
+        <select value={localF} onChange={function(e){setLocalF(e.target.value);}} style={sel}>
+          <option value="all">Todos los locales</option>
+          {LOCALES.map(function(l){return <option key={l.id} value={l.id}>{l.emoji} {l.nombre}</option>;})}
+        </select>
+        <label style={{fontSize:12,color:"#9A9A9A",display:"flex",alignItems:"center",gap:5,cursor:"pointer"}}><input type="checkbox" checked={soloProb} onChange={function(e){setSoloProb(e.target.checked);}}/> Solo lo que hay que mirar</label>
+      </div>
+      <div style={{fontSize:12,color:"#8C8C8C",marginBottom:8}}>{fmtDate(f)}{dia==="hoy"?" · actualizado "+horaLocal(new Date()):""}</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+        {chip(nNo,"no marcaron","#E0714A")}{chip(nTarde,"llegaron tarde","#E07B00")}{chip(nSin,"sin salida","#E0714A")}{chip(nAntes,"se fueron antes","#D4A017")}{chip(nOk,"a horario","#4C9A5A")}
+      </div>
+      {vistas.length===0&&<div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:12,padding:"14px",textAlign:"center",color:"#3A7D44",fontSize:13}}>{soloProb?"Sin novedades para mirar ✅":"No hay empleados para mostrar."}</div>}
+      {vistas.map(function(x){
+        var loc=getLocal(x.e.local)||{}, c=COL[x.cat]||"#6E6E6E";
+        return(
+          <div key={x.e.id} style={{background:"#0A0A0A",border:"1px solid #161616",borderLeft:"4px solid "+c,borderRadius:10,padding:"9px 12px",marginBottom:6}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap",alignItems:"baseline"}}>
+              <span><b style={{fontSize:14,color:"#F0EDE8"}}>{x.e.nombre}</b><span style={{fontSize:11,color:"#7E7E7E"}}> · {loc.emoji} {loc.nombre}</span></span>
+              <span style={{fontSize:12.5,fontWeight:700,color:c}}>{x.txt}</span>
+            </div>
+            {x.det&&<div style={{fontSize:11.5,color:"#B8B8B8",marginTop:3}}>{x.det}</div>}
+          </div>
+        );
+      })}
+      {sinJornada>0&&<div style={{fontSize:10.5,color:"#7E7E7E",marginTop:6}}>{sinJornada} empleado{sinJornada===1?"":"s"} sin jornada cargada: no se puede calcular (cargala en Jornadas).</div>}
+      <div style={{fontSize:10,color:"#6E6E6E",marginTop:8,lineHeight:1.5}}>«No marcó» hoy aparece recién pasados {TOLERANCIA_ATRASO_MIN} minutos de su hora de entrada. Llegada tarde y salida antes: más de {TOLERANCIA_ATRASO_MIN} minutos de diferencia con su horario. Se tienen en cuenta francos, cambios de turno y vacaciones.</div>
+    </div>
+  );
+}
 // Faltas o llegadas tarde del mes, por empleado: quién, cuántas y en qué fechas. Usa el mismo cálculo que la ficha de cada uno.
 function PanelFaltasTardes(p){
   var tipo=p.tipo;   // "faltas" | "tardes"
@@ -32714,8 +32810,8 @@ export default function App() {
                 <div style={{fontFamily:"'Playfair Display',serif",fontSize:18,fontWeight:800}}>🕐 Fichaje</div>
               </div>
               <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
-                {[["fichajes_registro","📋 Registro","#1A6B8A"],["fichajes_jornadas","📆 Jornadas","#3A7D44"],["fichajes_pines","🔑 PINs","#8B2FC9"],["fichajes_faltas","🚫 Faltas","#C1440E"],["fichajes_tardes","🕒 Llegadas tarde","#E07B00"],["fichajes_cambios","🔁 Cambios","#D4A017"],["fichajes_fichar","🕐 Fichar (mi marcación)","#1A8A7B"]].map(function(t){
-                  var act=vista===t[0]||(t[0]==="fichajes_registro"&&vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios");
+                {[["fichajes_registro","📋 Registro","#1A6B8A"],["fichajes_novedades","📣 Novedades","#8B6BB8"],["fichajes_jornadas","📆 Jornadas","#3A7D44"],["fichajes_pines","🔑 PINs","#8B2FC9"],["fichajes_faltas","🚫 Faltas","#C1440E"],["fichajes_tardes","🕒 Llegadas tarde","#E07B00"],["fichajes_cambios","🔁 Cambios","#D4A017"],["fichajes_fichar","🕐 Fichar (mi marcación)","#1A8A7B"]].map(function(t){
+                  var act=vista===t[0]||(t[0]==="fichajes_registro"&&vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades");
                   return <button key={t[0]} onClick={function(){setVista(t[0]);}} style={{padding:"8px 16px",borderRadius:8,border:"1px solid "+(act?t[2]:"#1E1E1E"),background:act?t[2]+"22":"#111",color:act?t[2]:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>;
                 })}
                 <button onClick={async function(){
@@ -32723,12 +32819,12 @@ export default function App() {
                   alert("🔧 Diagnóstico del fichaje\n\n"+r);
                 }} style={{...GH,padding:"8px 14px",fontSize:12,marginLeft:"auto"}} title="Probar la tabla y el bucket de fotos">🔧 Probar guardado</button>
               </div>
-              {vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&<CajaPantallaLocal secretos={secretosFichaje}
+              {vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades"&&<CajaPantallaLocal secretos={secretosFichaje}
                 onCrearSecreto={function(l){ if(secretosFichaje[l])return; guardarOfPauta("fich_secreto",{id:"fichsec_"+l,secreto:Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(b){return b.toString(16).padStart(2,"0");}).join("")}); }}
                 onActivar={function(l){ try{window.localStorage.setItem("nkt_pantalla_local",l);}catch(e){} setPantallaLocal(l); }}/>}
-              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")&&<ProbarUbicacion localesDatos={localesDatos}/>}
-              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")&&<InformeUbicacionFichajes fichajes={fichajes} localesDatos={localesDatos}/>}
-              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios")
+              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades")&&<ProbarUbicacion localesDatos={localesDatos}/>}
+              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades")&&<InformeUbicacionFichajes fichajes={fichajes} localesDatos={localesDatos}/>}
+              {(vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades")
                 ?<PanelFichajes fichajes={fichajes} empleados={empleados} users={users} usuario={cu.nombre} onCorregirHorarioDia={function(emp,fecha,desde,hasta){guardarTurnoDia(emp,fecha,desde,hasta,cu.nombre);}} desdeFijado={!!cfgFichaje} onSaveAnticipo={function(m){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_anticipo",anticipo:m});}} onSaveDesde={function(d){guardarOfPauta("config_fichaje",{id:"cfg_fichaje_desde",desde:d});}}
                    puedeEditar={esSofia} onFichar={guardarFichaje} onDelete={borrarFichaje} onDeleteMes={borrarFichajesMes}
                    justificativos={justificativos} onSaveJustif={guardarJustif} onDeleteJustif={borrarJustif} vacaciones={vacaciones}
@@ -32746,6 +32842,8 @@ export default function App() {
                 ?<PanelJornadas empleados={empleados} onSaveEmpleado={guardarEmpleado} onCambioJornada={function(c){guardarOfPauta("cambio_jornada",{id:"cjor_"+c.empleado_id+"_"+Date.now(),...c,fecha:fechaLocal(),usuario:cu.nombre});}}/>
                 :vista==="fichajes_pines"
                 ?<div><PanelPines empleados={empleados} usuarios={users} onSaveEmpleado={guardarEmpleado}/><PanelCelulares/></div>
+                :vista==="fichajes_novedades"
+                ?<PanelNovedadesFichaje empleados={empleados} fichajes={fichajes} vacaciones={vacaciones} justificativos={justificativos}/>
                 :vista==="fichajes_cambios"
                 ?<PanelCambios fichajes={fichajes} empleados={empleados} cambiosJornada={cambiosJornada}/>
                 :vista==="fichajes_faltas"||vista==="fichajes_tardes"

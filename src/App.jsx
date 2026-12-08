@@ -13615,6 +13615,21 @@ function PanelFichar(p){
     return cuando;
   }
 
+  // Entra antes de su horario: la entrada no se puede marcar hasta ANTICIPO_ENTRADA_MIN minutos antes, así que se le ofrece cambiar el horario de hoy
+  // (cobra desde que entra y no figura como fuera de horario). Administración ve el cambio en el Registro.
+  function cambiarHorarioPorTemprano(){
+    var muyTemp=entradaMuyTemprano(elegido,new Date());
+    if(!muyTemp||!p.onTurnoDia)return;
+    var tHoy=turnoDe(elegido,fechaLocal());
+    var resp=window.prompt("Tu turno empieza a las "+muyTemp.turno+".\n\nEscribí a qué hora entrás hoy (HH:MM) y se cambia tu horario de hoy.",horaLocal(new Date()));
+    if(resp===null)return;
+    var mh=/^(\d{1,2})[:.](\d{2})$/.exec(String(resp).trim());
+    var nuevo=mh?String(mh[1]).padStart(2,"0")+":"+mh[2]:"";
+    var minNuevo=mh?parseInt(mh[1],10)*60+parseInt(mh[2],10):-1, minTurno=parseInt(String(tHoy.desde).split(":")[0],10)*60+parseInt(String(tHoy.desde).split(":")[1],10);
+    if(!mh||minNuevo>=1440||minNuevo>=minTurno||minTurno-minNuevo>240){ alert("Escribí la hora a la que entrás hoy, con el formato HH:MM. Tiene que ser antes de las "+tHoy.desde+" y no más de 4 horas antes."); return; }
+    p.onTurnoDia(elegido,fechaLocal(),nuevo,tHoy.hasta);
+    alert("Listo: hoy tu horario es de "+nuevo+" a "+tHoy.hasta+". Ya podés marcar tu entrada.");
+  }
   async function marcar(tipo,extra){
     if(!elegido)return;
     // Feriado: por defecto no se trabaja. Si igual marca la entrada, se le pregunta una vez; si dice que no, no se guarda nada.
@@ -13827,6 +13842,8 @@ function PanelFichar(p){
           })()}
           {tempranoAhora&&<div style={{textAlign:"left",background:"#0A1014",border:"1px solid #1A6B8A88",borderRadius:10,padding:"8px 11px",marginBottom:10,fontSize:11.5,color:"#9FC8D8",lineHeight:1.5}}>
             ⏳ Todavía es temprano: tu turno empieza a las <b>{tempranoAhora.turno}</b>. Podés marcar la entrada desde las <b>{tempranoAhora.desde}</b> (faltan {tempranoAhora.faltan} min).
+          
+            {p.onTurnoDia&&<div style={{marginTop:7}}><button onClick={cambiarHorarioPorTemprano} style={{...GH,padding:"7px 12px",fontSize:12,color:"#D4A017",borderColor:"#D4A01766"}}>🕐 Hoy entro antes: cambiar mi horario de hoy</button></div>}
           </div>}
           {!est.adentro&&(function(){ var inf=llegadaTardeInfo(elegido,new Date()); return inf?(
             <div style={{textAlign:"left",background:"#1A0F0A",border:"1px solid #E07B0088",borderRadius:10,padding:"8px 11px",marginBottom:10,fontSize:11.5,color:"#E8B58A",lineHeight:1.5}}>

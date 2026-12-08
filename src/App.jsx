@@ -14924,7 +14924,7 @@ function PanelFichajes(p){
         );
       })()}
 
-      {vistaReg!=="movimientos"&&(<div>
+      {(<div>
       {(function(){
         var js=p.justificativos||[];
         var pend=js.filter(function(j){return j.estado==="pendiente"&&(localF==="all"||j.local===localF);})
@@ -14970,6 +14970,7 @@ function PanelFichajes(p){
           </div>
         );
       })()}
+      {vistaReg!=="movimientos"&&(<div>
 
 
       <div style={{...CAJA,marginBottom:12,display:"flex",gap:20,flexWrap:"wrap"}}>
@@ -15130,6 +15131,7 @@ function PanelFichajes(p){
           </div>
         );
       })}
+      </div>)}
       </div>)}
 
       {mapaDe&&(function(){

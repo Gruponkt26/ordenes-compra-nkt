@@ -13622,7 +13622,7 @@ function PanelFichar(p){
     var muyTemp=entradaMuyTemprano(elegido,new Date());
     if(!muyTemp||!p.onTurnoDia)return;
     var tHoy=turnoDe(elegido,fechaLocal());
-    var resp=window.prompt("Tu turno empieza a las "+muyTemp.turno+".\n\nEscribí a qué hora entrás hoy (HH:MM) y se cambia tu horario de hoy.",horaLocal(new Date()));
+    var resp=window.prompt("Tu turno de siempre empieza a las "+muyTemp.turno+".\n\n¿A qué hora te pidieron que entres hoy? (HH:MM)\n\nEscribí la hora acordada, no la de ahora: si marcás con más de "+toleranciaDe(fechaLocal())+" minutos de atraso sobre esa hora, se anota llegada tarde.","");
     if(resp===null)return;
     var mh=/^(\d{1,2})[:.](\d{2})$/.exec(String(resp).trim());
     var nuevo=mh?String(mh[1]).padStart(2,"0")+":"+mh[2]:"";

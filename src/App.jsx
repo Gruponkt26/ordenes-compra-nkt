@@ -13622,14 +13622,14 @@ function PanelFichar(p){
     var muyTemp=entradaMuyTemprano(elegido,new Date());
     if(!muyTemp||!p.onTurnoDia)return;
     var tHoy=turnoDe(elegido,fechaLocal());
-    var resp=window.prompt("Tu turno de siempre empieza a las "+muyTemp.turno+".\n\n¿A qué hora te pidieron que entres hoy? (HH:MM)\n\nEscribí la hora acordada, no la de ahora: si marcás con más de "+toleranciaDe(fechaLocal())+" minutos de atraso sobre esa hora, se anota llegada tarde.","");
+    var resp=window.prompt("Tu turno de siempre empieza a las "+muyTemp.turno+".\n\n¿A qué hora te pidieron que entres hoy? (HH:MM)\n\nEscribí la hora acordada, no la de ahora: si marcás con más de "+toleranciaDe(fechaLocal())+" minutos de atraso sobre esa hora, se anota llegada tarde.\n\n📣 Este cambio se le avisa a administración.","");
     if(resp===null)return;
     var mh=/^(\d{1,2})[:.](\d{2})$/.exec(String(resp).trim());
     var nuevo=mh?String(mh[1]).padStart(2,"0")+":"+mh[2]:"";
     var minNuevo=mh?parseInt(mh[1],10)*60+parseInt(mh[2],10):-1, minTurno=parseInt(String(tHoy.desde).split(":")[0],10)*60+parseInt(String(tHoy.desde).split(":")[1],10);
     if(!mh||minNuevo>=1440||minNuevo>=minTurno||minTurno-minNuevo>240){ alert("Escribí la hora a la que entrás hoy, con el formato HH:MM. Tiene que ser antes de las "+tHoy.desde+" y no más de 4 horas antes."); return; }
     p.onTurnoDia(elegido,fechaLocal(),nuevo,tHoy.hasta);
-    alert("Listo: hoy tu horario es de "+nuevo+" a "+tHoy.hasta+". Ya podés marcar tu entrada.");
+    alert("Listo: hoy tu horario es de "+nuevo+" a "+tHoy.hasta+".\n\n📣 Se le avisó a administración que hoy entrás a otra hora.\n\nYa podés marcar tu entrada.");
   }
   async function marcar(tipo,extra){
     if(!elegido)return;
@@ -13991,7 +13991,7 @@ function PanelFichar(p){
                   p.onTurnoDia(soyYo,hoyF,formHor.desde,formHor.hasta); setFormHor(null); }} style={{...BS("#D4A017"),flex:2,padding:"10px",fontSize:13,color:"#000"}}>Guardar</button>
                 <button onClick={function(){setFormHor(null);}} style={{...GH,flex:1,padding:"10px",fontSize:12}}>Cancelar</button>
               </div>
-              <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:7,lineHeight:1.4}}>Vale solo por hoy. Las horas y la llegada tarde se cuentan con este horario. Administración ve el cambio en el Registro.</div>
+              <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:7,lineHeight:1.4}}>Vale solo por hoy. Las horas y la llegada tarde se cuentan con este horario. 📣 Se le avisa a administración.</div>
             </div>
           );
         }
@@ -14181,14 +14181,20 @@ function novedadesFichaje(p,f,localF){
         if(just&&just.estado==="aprobado"){ cat="justificada"; ord=4; }
       }
     }
-    filas.push({e:e,cat:cat,txt:txt,det:det,ord:ord});
+    // Cambió su horario de hoy (la empleada lo avisó al fichar): administración lo ve acá aunque llegue a horario.
+    var ovDia=TURNOS_DIA[e.id+"|"+f], cambio="";
+    if(ovDia&&ovDia.desde){
+      var jUsual=jornadaEn(e,f), dUsual=jUsual?jUsual[claveDia(f)]:null;
+      cambio="⏰ Cambió su horario de hoy: "+ovDia.desde+" a "+ovDia.hasta+(dUsual&&dUsual.desde?" (el de siempre: "+dUsual.desde+" a "+dUsual.hasta+")":"")+(ovDia.usuario?" · lo cargó "+ovDia.usuario:"");
+    }
+    filas.push({e:e,cat:cat,txt:txt,det:det,ord:ord,cambio:cambio});
   });
   filas.sort(function(a,b){return a.ord-b.ord||String(a.e.nombre).localeCompare(String(b.e.nombre),"es");});
   return {filas:filas,sinJornada:sinJornada};
 }
 // Cuántas novedades de hoy hay para mirar (no marcó, llegó tarde, sin salida, salió antes): es el número de la pestaña Novedades.
 function contarNovedadesHoy(p){
-  try{ return novedadesFichaje(p,fechaLocal(),"all").filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0;}).length; }catch(e){ return 0; }
+  try{ return novedadesFichaje(p,fechaLocal(),"all").filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0||!!x.cambio;}).length; }catch(e){ return 0; }
 }
 function PanelNovedadesFichaje(p){
   var fichajes=p.fichajes||[], empleados=(p.empleados||[]).filter(function(e){return e.activo!==false;});
@@ -14200,7 +14206,8 @@ function PanelNovedadesFichaje(p){
   var res=novedadesFichaje(p,f,localF), filas=res.filas, sinJornada=res.sinJornada;
   var cuenta=function(cs){return filas.filter(function(x){return cs.indexOf(x.cat)>=0;}).length;};
   var nNo=cuenta(["nomarco"]), nTarde=cuenta(["tarde"]), nSin=cuenta(["sinsalida"]), nAntes=cuenta(["antes"]), nOk=cuenta(["ok","franco_trab"]);
-  var vistas=soloProb?filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0;}):filas;
+  var nCambio=filas.filter(function(x){return !!x.cambio;}).length;
+  var vistas=soloProb?filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0||!!x.cambio;}):filas;
   var COL={nomarco:"#E0714A",sinsalida:"#E0714A",tarde:"#E07B00",antes:"#D4A017",justificada:"#3A7D44",ok:"#4C9A5A",franco_trab:"#4C9A5A",ausente:"#6E6E6E",franco:"#6E6E6E",espera:"#6E6E6E"};
   var sel={padding:"8px 11px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:12.5};
   var chip=function(n,t,c){return <span style={{padding:"4px 10px",borderRadius:20,border:"1px solid "+(n>0?c:"#2A2A2A"),background:n>0?c+"22":"none",color:n>0?c:"#6E6E6E",fontSize:12,fontWeight:700}}>{n} {t}</span>;};
@@ -14216,7 +14223,7 @@ function PanelNovedadesFichaje(p){
       </div>
       <div style={{fontSize:12,color:"#8C8C8C",marginBottom:8}}>{fmtDate(f)}{dia==="hoy"?" · actualizado "+horaLocal(new Date()):""}</div>
       <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
-        {chip(nNo,"no marcaron","#E0714A")}{chip(nTarde,"llegaron tarde","#E07B00")}{chip(nSin,"sin salida","#E0714A")}{chip(nAntes,"se fueron antes","#D4A017")}{chip(nOk,"a horario","#4C9A5A")}
+        {chip(nNo,"no marcaron","#E0714A")}{chip(nTarde,"llegaron tarde","#E07B00")}{chip(nSin,"sin salida","#E0714A")}{chip(nAntes,"se fueron antes","#D4A017")}{chip(nCambio,"cambiaron su horario","#8B6BB8")}{chip(nOk,"a horario","#4C9A5A")}
       </div>
       {vistas.length===0&&<div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:12,padding:"14px",textAlign:"center",color:"#3A7D44",fontSize:13}}>{soloProb?"Sin novedades para mirar ✅":"No hay empleados para mostrar."}</div>}
       {vistas.map(function(x){
@@ -14228,6 +14235,7 @@ function PanelNovedadesFichaje(p){
               <span style={{fontSize:12.5,fontWeight:700,color:c}}>{x.txt}</span>
             </div>
             {x.det&&<div style={{fontSize:11.5,color:"#B8B8B8",marginTop:3}}>{x.det}</div>}
+            {x.cambio&&<div style={{fontSize:11.5,color:"#B79CE0",fontWeight:700,marginTop:3}}>{x.cambio}</div>}
           </div>
         );
       })}

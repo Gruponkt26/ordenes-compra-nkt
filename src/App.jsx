@@ -13119,6 +13119,7 @@ export function faltasSinJustificar(emp, fichajes, vacaciones, justificativos){
     var t=turnoDe(emp,f);
     if(!t||t.franco)continue;
     if(conMarcas[f])continue;
+    if(FERIADOS_AR[f])continue;   // feriado: no se trabaja, así que no hay falta que justificar
     if((vacaciones||[]).some(function(v){return v.empleado_id===emp.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);}))continue;
     if((justificativos||[]).some(function(j){return j.empleado_id===emp.id&&j.fecha===f;}))continue;
     out.push(f);
@@ -13616,6 +13617,8 @@ function PanelFichar(p){
 
   async function marcar(tipo,extra){
     if(!elegido)return;
+    // Feriado: por defecto no se trabaja. Si igual marca la entrada, se le pregunta una vez; si dice que no, no se guarda nada.
+    if(tipo==="entrada"&&!(extra&&extra.entradaHora)&&FERIADOS_AR[fechaLocal()]&&!window.confirm("🎌 Hoy es feriado.\n\n¿Vas a trabajar igual?\n\nAceptar: sí, marco mi entrada.\nCancelar: no, hoy no trabajo.")){ volver(); return; }
     if(tipo==="entrada"&&!(extra&&extra.entradaHora)){
       var muyTemp=entradaMuyTemprano(elegido,new Date());
       if(muyTemp){ alert("Todavía es temprano: tu turno empieza a las "+muyTemp.turno+" y podés marcar la entrada desde las "+muyTemp.desde+"."); return; }
@@ -14131,6 +14134,7 @@ function novedadesFichaje(p,f,localF){
     var tol=toleranciaDe(f);
     if(vac){ cat="ausente"; txt="🏖️ De vacaciones / licencia"; det=vac.notas?String(vac.notas).replace(/^\[[^\]]*\]\s*/,""):""; ord=6; }
     else if(t.franco&&!(j&&j.entrada)){ cat="franco"; txt="😴 Franco"; ord=7; }
+    else if(FERIADOS_AR[f]&&!(j&&j.entrada)){ cat="franco"; txt="🎌 Feriado: no trabaja"; ord=7; }
     else if(j&&j.entrada){
       var dT=t.franco?0:Math.round((new Date(j.entrada.momento)-ini)/60000);
       var entro=hh(j.entrada.momento);
@@ -14210,7 +14214,7 @@ function PanelNovedadesFichaje(p){
         );
       })}
       {sinJornada>0&&<div style={{fontSize:10.5,color:"#7E7E7E",marginTop:6}}>{sinJornada} empleado{sinJornada===1?"":"s"} sin jornada cargada: no se puede calcular (cargala en Jornadas).</div>}
-      <div style={{fontSize:10,color:"#6E6E6E",marginTop:8,lineHeight:1.5}}>«No marcó» hoy aparece recién pasados {TOLERANCIA_ATRASO_MIN} minutos de su hora de entrada. Llegada tarde y salida antes: más de {TOLERANCIA_ATRASO_MIN} minutos de diferencia con su horario. Se tienen en cuenta francos, cambios de turno y vacaciones.</div>
+      <div style={{fontSize:10,color:"#6E6E6E",marginTop:8,lineHeight:1.5}}>«No marcó» hoy aparece recién pasados {TOLERANCIA_ATRASO_MIN} minutos de su hora de entrada. Llegada tarde y salida antes: más de {TOLERANCIA_ATRASO_MIN} minutos de diferencia con su horario. Se tienen en cuenta francos, feriados (no se trabaja salvo que fiche), cambios de turno y vacaciones.</div>
     </div>
   );
 }
@@ -14782,6 +14786,7 @@ function PanelFichajes(p){
         var t=turnoDe(e,f); if(!t)return;
         if(t.franco){ if(conMarcas[f])francosTrabajados++; return; }
         if(FICHAJE_DESDE&&f<FICHAJE_DESDE&&!conMarcas[f])return;   // antes de usar el sistema no hay faltas
+        if(FERIADOS_AR[f]&&!conMarcas[f])return;                    // feriado sin marcas: no se trabaja, ni falta ni horas previstas
         if(f===hoy&&!turnoTerminado(t,f))return;                    // el turno de hoy todavía no terminó: no es falta ni horas previstas
         if(licSD[f]===undefined)previstas+=t.minutos;   // en licencia sin goce no se esperan horas
         var deVac=(p.vacaciones||[]).some(function(v){return v.empleado_id===e.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);});
@@ -26064,6 +26069,7 @@ function resumenAsistencia(emp, fichajes, mes, vacaciones, justificativos){
       var t=turnoDe(emp,f); if(!t)return;
       if(t.franco){ if(conMarcas[f])francosTrabajados++; return; }
       if(f>=hoy||conMarcas[f])return;
+      if(FERIADOS_AR[f])return;   // feriado: no se trabaja, no es falta
       if(FICHAJE_DESDE&&f<FICHAJE_DESDE)return;
       if(emp.fecha_alta&&f<String(emp.fecha_alta).substring(0,10))return;
       if((vacaciones||[]).some(function(v){return v.empleado_id===emp.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);}))return;

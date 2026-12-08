@@ -21821,6 +21821,17 @@ function CuponesDelDia(p){
 }
 
 function esSinVentas(c){ return !!c&&!(parseFloat(c.total_ventas||0)>0)&&/^\s*sin ventas/i.test(String(c.notas||"")); }
+// Casilleros de plata del cierre de caja: texto con teclado numérico (sin las flechitas de los campos numéricos, que en algunos equipos no dejan escribir).
+// Acepta como se escribe en Argentina: «150.000» (puntos de miles) y «1234,50» (coma decimal). Guarda siempre un número simple: «150000» / «1234.5».
+function numCierre(v){
+  var s=String(v==null?"":v).replace(/[^\d.,]/g,"");
+  if(!s)return "";
+  var c=s.lastIndexOf(",");
+  if(c>=0)s=s.slice(0,c).replace(/[.,]/g,"")+"."+s.slice(c+1).replace(/[.,]/g,"");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
+  else{ var d=s.indexOf("."); if(d>=0)s=s.slice(0,d+1)+s.slice(d+1).replace(/\./g,""); }
+  return s;
+}
 function PanelCierre(p) {
   var localId=p.localId, localNombre=p.localNombre, usuario=p.usuario, cierres=p.cierres, onSave=p.onSave, onDelete=p.onDelete;
   // Día de negocio, no calendario: un cajero que abre a la noche y cierra pasada la
@@ -22358,7 +22369,7 @@ function PanelCierre(p) {
                 return(
                   <div key={field[0]}>
                     <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>{field[1]}</label>
-                    <input type="number" placeholder="0" value={form[field[0]]} onChange={function(e){var v=e.target.value;setForm(function(f){var n={...f};n[field[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
+                    <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" value={form[field[0]]} onChange={function(e){var v=numCierre(e.target.value);setForm(function(f){var n={...f};n[field[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
                   </div>
                 );
               });
@@ -22373,7 +22384,7 @@ function PanelCierre(p) {
                   return(
                     <div key={f[0]}>
                       <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>{f[1]}</label>
-                      <input type="number" placeholder="0" value={form[f[0]]} onChange={function(e){var v=e.target.value;setForm(function(fm){var n={...fm};n[f[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
+                      <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" value={form[f[0]]} onChange={function(e){var v=numCierre(e.target.value);setForm(function(fm){var n={...fm};n[f[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
                     </div>
                   );
                 })}
@@ -22390,7 +22401,7 @@ function PanelCierre(p) {
                 return(
                   <div key={f[0]}>
                     <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>{f[1]}</label>
-                    <input type="number" placeholder="0" value={form[f[0]]} onChange={function(e){var v=e.target.value;setForm(function(fm){var n={...fm};n[f[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
+                    <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" value={form[f[0]]} onChange={function(e){var v=numCierre(e.target.value);setForm(function(fm){var n={...fm};n[f[0]]=v;return n;});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
                   </div>
                 );
               })}
@@ -22404,7 +22415,7 @@ function PanelCierre(p) {
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
               <div>
                 <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>Monto</label>
-                <input type="number" placeholder="0" value={form.egresos_diarios} onChange={function(e){setForm(function(f){return{...f,egresos_diarios:e.target.value};});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
+                <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" value={form.egresos_diarios} onChange={function(e){setForm(function(f){return{...f,egresos_diarios:numCierre(e.target.value)};});}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"}}/>
               </div>
               <div>
                 <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>Concepto</label>

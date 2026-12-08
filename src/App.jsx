@@ -12803,7 +12803,8 @@ function horaLocal(d){
   return String(x.getHours()).padStart(2,"0")+":"+String(x.getMinutes()).padStart(2,"0");
 }
 function fmtHs(min){
-  var h=Math.floor(min/60), m=Math.round(min%60);
+  min=Math.round(min);   // se redondea antes de separar horas y minutos: si no, 239,6 min salía «3h 60»
+  var h=Math.floor(min/60), m=min%60;
   return h+"h"+(m>0?" "+String(m).padStart(2,"0"):"");
 }
 // Las marcas de alguien, en orden, armadas en pares entrada→salida. Un turno que cruza la

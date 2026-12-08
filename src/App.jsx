@@ -14810,13 +14810,39 @@ function PanelFichajes(p){
     if(!manual.fecha||!/^\d{2}:\d{2}$/.test(manual.hora)){alert("Revisá la fecha y la hora (HH:MM).");return;}
     var pr=manual.fecha.split("-"), hm=manual.hora.split(":");
     var cuando=new Date(parseInt(pr[0],10),parseInt(pr[1],10)-1,parseInt(pr[2],10),parseInt(hm[0],10),parseInt(hm[1],10),0);
+    // Un turno que cruza la medianoche (ej. 19:30 a 00:00): la salida es del día siguiente. Si se carga con la fecha de la entrada,
+    // queda ANTES de la entrada y el sistema la deja suelta ("Entrada —"), así que se corre al día siguiente (con confirmación).
+    var mias=(p.fichajes||[]).filter(function(f){return f.empleado_id===emp.id;});
+    var fechaMarca=manual.fecha, huerfana=null;
+    var DIAS_ES=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+    function nombreDia(d){ return DIAS_ES[d.getDay()]+" "+fechaLocal(d).substring(8,10)+"/"+fechaLocal(d).substring(5,7); }
+    if(manual.tipo==="salida"){
+      var abierta=jornadasDe(mias).filter(function(j){return j.entrada&&!j.salida;}).map(function(j){return j.entrada;})
+        .filter(function(en){return new Date(en.momento)>cuando&&new Date(en.momento)-cuando<24*3600000;}).sort(function(a,b){return String(b.momento).localeCompare(String(a.momento));})[0];
+      if(abierta){
+        var manana=new Date(cuando.getTime()+86400000);
+        if(!window.confirm("La entrada de "+emp.nombre+" es a las "+abierta.hora+" y esta salida ("+manual.hora+") es antes.\n\n¿El turno cruza la medianoche? Se guarda la salida el "+nombreDia(manana)+" a las "+manual.hora+".\n\nAceptar: guardar al día siguiente.\nCancelar: no guardar nada."))return;
+        cuando=manana; fechaMarca=fechaLocal(manana);
+      }
+    } else {
+      // Entrada con una salida suelta del mismo día, anterior a ella: es la salida de este turno cargada con la fecha equivocada.
+      huerfana=jornadasDe(mias).filter(function(j){return j.salida&&!j.entrada&&new Date(j.salida.momento)<cuando&&cuando-new Date(j.salida.momento)<24*3600000&&String(j.salida.fecha).substring(0,10)===manual.fecha;}).map(function(j){return j.salida;})[0]||null;
+      if(huerfana&&!window.confirm("Hay una salida de "+emp.nombre+" a las "+huerfana.hora+" del mismo día, antes de esta entrada ("+manual.hora+").\n\n¿Es la salida de este turno, que cruza la medianoche? Se pasa al "+nombreDia(new Date(new Date(huerfana.momento).getTime()+86400000))+".\n\nAceptar: corregirla.\nCancelar: dejarla como está."))huerfana=null;
+    }
     var fila={id:"f"+cuando.getTime()+"_"+Math.random().toString(36).slice(2,7),
       empleado_id:emp.id, empleado_nombre:emp.nombre, local:manual.local||emp.local,
-      fecha:manual.fecha, hora:manual.hora, tipo:manual.tipo, momento:cuando.toISOString(),
+      fecha:fechaMarca, hora:manual.hora, tipo:manual.tipo, momento:cuando.toISOString(),
       foto_url:null, cara:null, lat:null, lng:null, aparato:"manual",
       usuario:p.usuario||"", manual:true, notas:((manual.local&&manual.local!==emp.local)?"Marcó en "+((getLocal(manual.local)||{}).nombre||manual.local)+" (su local es "+((getLocal(emp.local)||{}).nombre||emp.local)+"). ":"")+(manual.notas||"")};
     var r=await p.onFichar(fila);
     if(!r||!r.ok){ alert((r&&r.error)||"No se pudo guardar la marca."); return; }
+    if(huerfana){
+      var m2=new Date(new Date(huerfana.momento).getTime()+86400000);
+      var corr={...huerfana,id:"f"+m2.getTime()+"_"+Math.random().toString(36).slice(2,7),fecha:fechaLocal(m2),momento:m2.toISOString(),notas:((huerfana.notas||"")+" Corregida: el turno cruza la medianoche.").trim()};
+      var r2=await p.onFichar(corr);
+      if(r2&&r2.ok&&p.onDelete)await p.onDelete(huerfana.id);
+      else alert("Se guardó la entrada, pero no se pudo corregir la salida suelta de las "+huerfana.hora+". Borrala y cargala de nuevo con la fecha del día siguiente.");
+    }
     setShowManual(false);
     setManual({empleado_id:"",local:"",tipo:"entrada",fecha:fechaLocal(),hora:horaLocal(),notas:""});
   }

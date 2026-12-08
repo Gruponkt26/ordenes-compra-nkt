@@ -14110,13 +14110,9 @@ function PanelFichar(p){
 // lo que hace falta para que "marcá vos por mí" deje de ser gratis. Alcanza para eso.
 // Novedades del día, empleado por empleado: quién no marcó, quién llegó tarde, quién se fue antes, quién quedó sin salida y quién está a horario.
 // Usa las mismas reglas que la ficha de cada uno (jornada, cambios de turno, vacaciones, tolerancia).
-function PanelNovedadesFichaje(p){
+function novedadesFichaje(p,f,localF){
   var fichajes=p.fichajes||[], empleados=(p.empleados||[]).filter(function(e){return e.activo!==false;});
   var hoy=fechaLocal();
-  var [dia,setDia]=useState("hoy");   // hoy | ayer | antes (anteayer)
-  var [localF,setLocalF]=useState("all");
-  var [soloProb,setSoloProb]=useState(false);
-  var f=dia==="hoy"?hoy:fechaLocal(new Date(Date.now()-(dia==="ayer"?1:2)*86400000));
   var ahora=Date.now();
   var sinJornada=0;
   function hh(m){ try{ return horaLocal(new Date(m)); }catch(e){ return ""; } }
@@ -14166,6 +14162,20 @@ function PanelNovedadesFichaje(p){
     filas.push({e:e,cat:cat,txt:txt,det:det,ord:ord});
   });
   filas.sort(function(a,b){return a.ord-b.ord||String(a.e.nombre).localeCompare(String(b.e.nombre),"es");});
+  return {filas:filas,sinJornada:sinJornada};
+}
+// Cuántas novedades de hoy hay para mirar (no marcó, llegó tarde, sin salida, salió antes): es el número de la pestaña Novedades.
+function contarNovedadesHoy(p){
+  try{ return novedadesFichaje(p,fechaLocal(),"all").filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0;}).length; }catch(e){ return 0; }
+}
+function PanelNovedadesFichaje(p){
+  var fichajes=p.fichajes||[], empleados=(p.empleados||[]).filter(function(e){return e.activo!==false;});
+  var hoy=fechaLocal();
+  var [dia,setDia]=useState("hoy");   // hoy | ayer | antes (anteayer)
+  var [localF,setLocalF]=useState("all");
+  var [soloProb,setSoloProb]=useState(false);
+  var f=dia==="hoy"?hoy:fechaLocal(new Date(Date.now()-(dia==="ayer"?1:2)*86400000));
+  var res=novedadesFichaje(p,f,localF), filas=res.filas, sinJornada=res.sinJornada;
   var cuenta=function(cs){return filas.filter(function(x){return cs.indexOf(x.cat)>=0;}).length;};
   var nNo=cuenta(["nomarco"]), nTarde=cuenta(["tarde"]), nSin=cuenta(["sinsalida"]), nAntes=cuenta(["antes"]), nOk=cuenta(["ok","franco_trab"]);
   var vistas=soloProb?filas.filter(function(x){return ["nomarco","tarde","sinsalida","antes"].indexOf(x.cat)>=0;}):filas;
@@ -32812,7 +32822,8 @@ export default function App() {
               <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
                 {[["fichajes_registro","📋 Registro","#1A6B8A"],["fichajes_novedades","📣 Novedades","#8B6BB8"],["fichajes_jornadas","📆 Jornadas","#3A7D44"],["fichajes_pines","🔑 PINs","#8B2FC9"],["fichajes_faltas","🚫 Faltas","#C1440E"],["fichajes_tardes","🕒 Llegadas tarde","#E07B00"],["fichajes_cambios","🔁 Cambios","#D4A017"],["fichajes_fichar","🕐 Fichar (mi marcación)","#1A8A7B"]].map(function(t){
                   var act=vista===t[0]||(t[0]==="fichajes_registro"&&vista!=="fichajes_jornadas"&&vista!=="fichajes_pines"&&vista!=="fichajes_fichar"&&vista!=="fichajes_faltas"&&vista!=="fichajes_tardes"&&vista!=="fichajes_cambios"&&vista!=="fichajes_novedades");
-                  return <button key={t[0]} onClick={function(){setVista(t[0]);}} style={{padding:"8px 16px",borderRadius:8,border:"1px solid "+(act?t[2]:"#1E1E1E"),background:act?t[2]+"22":"#111",color:act?t[2]:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>;
+                  var nNovFich=t[0]==="fichajes_novedades"?contarNovedadesHoy({empleados:empleados,fichajes:fichajes,vacaciones:vacaciones,justificativos:justificativos}):0;
+                  return <button key={t[0]} onClick={function(){setVista(t[0]);}} style={{padding:"8px 16px",borderRadius:8,border:"1px solid "+(act?t[2]:"#1E1E1E"),background:act?t[2]+"22":"#111",color:act?t[2]:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:700,cursor:"pointer"}}>{t[1]}{t[0]==="fichajes_novedades"&&nNovFich>0&&<span style={{marginLeft:7,background:"#E0714A",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:11,fontWeight:800}}>{nNovFich}</span>}</button>;
                 })}
                 <button onClick={async function(){
                   var r=await sbDiagnosticoFichajes();

@@ -607,7 +607,6 @@ export function TarjetaComercio(props) {
           : <div style={{ fontSize: 22, fontWeight: 800, color: color }}>{c.nombre}</div>}
         {c.desc && <div style={{ fontSize: 13.5, color: "#C8C8C8", marginTop: 8 }}>{c.desc}</div>}
       </div>
-      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 10, padding: "8px 12px", marginTop: 10, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Con tu cupón: {promoVigente(c)}{promoCuando(c) ? <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#F5D98A", marginTop: 2 }}>🕒 {promoCuando(c)}</span> : null}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
       {(c.direccion || c.horarios) && (
         <div style={{ fontSize: 12.5, color: "#B8B8B8", lineHeight: 1.6, marginTop: 10, textAlign: "center" }}>
           {c.direccion && <div>📍 {c.direccion}</div>}
@@ -628,6 +627,7 @@ export function TarjetaComercio(props) {
       {opinando && <VentanaOpinionComercio c={c} cupon={props.cupon} onCerrar={function () { setOpinando(false); }} />}
       {props.cupon && props.cupon.wsp && <button onClick={function () { setReclamando(true); }} style={{ display: "block", width: "100%", marginTop: 10, padding: "9px", borderRadius: 10, border: "1px solid #3A3A3A", background: "none", color: "#B0A090", fontFamily: "inherit", fontSize: 12.5, cursor: "pointer" }}>⚠️ Tuve un problema con este comercio</button>}
       {reclamando && <VentanaReclamo c={c} cupon={props.cupon} onCerrar={function () { setReclamando(false); }} />}
+      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 10, padding: "8px 12px", marginTop: 14, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Beneficio con tu cupón: {promoVigente(c)}{promoCuando(c) ? <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#F5D98A", marginTop: 2 }}>🕒 {promoCuando(c)}</span> : null}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
     </div>
   );
 }
@@ -2221,7 +2221,6 @@ export function GrupoNkt() {
         </div>
       );
   // Lo que dan los cupones hoy en cada local: lo ve quien todavía no es parte, para que sepa qué se pierde.
-  var bValores = cfgListo && <div style={{ marginBottom: 14 }}><ValoresPorLocal cfg={cfg} comercios={comercios} titulo="🎟️ Lo que te dan los cupones de la comunidad hoy, según el lugar donde los uses" /></div>;
   // Instructivo rápido para el miembro: cómo se usa el cupón.
   var bInstructivo = (
     <div style={{ background: "#0F1620", border: "1px solid #1A6B8A88", borderRadius: 16, padding: "14px", marginBottom: 14 }}>
@@ -2305,6 +2304,10 @@ export function GrupoNkt() {
                   )}
                 </div>
               );
+            })()}
+            {cfgListo && (function () {
+              var bf = benefPara(cfg, l.id), pc = pctPara(cfg, l.id);
+              return <div style={{ background: l.color + "22", border: "1px dashed " + l.color + "99", borderRadius: 10, padding: "9px 12px", marginTop: 14, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Beneficio con tu cupón: {bf ? bf : pc + "% de descuento"}</div>;
             })()}
           </div>
         );
@@ -2410,14 +2413,13 @@ export function GrupoNkt() {
           {hecho === "ok" && cfg.ticketsActivo && cupon && !bienvenidaCerrada && <JuegoTickets key={"bv" + cupon.wsp} wsp={cupon.wsp} localId="" prueba={modoPrueba || !!cupon.prueba} bienvenida onListo={function () { setBienvenidaCerrada(true); }} />}
           {bCupon}
           {cupon && <RegalosQR wsp={cupon.wsp} />}
-          {cupon && cfgListo && estadoCupon(cupon) === "activo" && !cupon.pctFijo && <CajaBeneficios cfg={cfg} comercios={comercios} />}
           {cfg.ticketsActivo && cupon && <TarjetaTickets wsp={cupon.wsp} grupo={cfg.ticketsGrupo !== false} amigos={cfg.ticketsAmigos !== false} />}
           {cupon && <TarjetaOpinar historial={historial} conJuego={!!cfg.ticketsActivo} prueba={modoPrueba || !!cupon.prueba} />}
           {bNovedades}
           {hecho === "ok" && <div style={{ marginBottom: 14 }}>{bSumarse}</div>}
           <div id="lugares-comunidad" style={{ margin: "22px 0 12px", padding: "12px 14px", borderRadius: 14, border: "2px solid #F5C542", background: "linear-gradient(160deg,#2A1D05,#16110A)", boxShadow: "0 0 18px rgba(245,197,66,0.22)", textAlign: "center" }}>
-            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 23, fontWeight: 800, color: "#F5C542", lineHeight: 1.2 }}>📍 Dónde usar tu cupón</div>
-            <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3, lineHeight: 1.4 }}>Tocá un lugar y mostrá tu cupón: cada uno tiene su beneficio.</div>
+            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 23, fontWeight: 800, color: "#F5C542", lineHeight: 1.2 }}>📍 Lugares de la comunidad</div>
+            <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3, lineHeight: 1.4 }}>Tocá un lugar para ver todo sobre él y el beneficio que te da con tu cupón.</div>
           </div>
           {bLocales}
           <CtaComercio wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} />
@@ -2429,9 +2431,11 @@ export function GrupoNkt() {
       ) : (
         <div>
           {bNovedades}
-          {bValores}
-          {/* Los comercios adheridos también los ve quien todavía no se unió: es lo que le muestra a un comercio (y a un cliente) cómo se ve la red. */}
-          {comercios.length > 0 && <FranjaComercios key={"fr" + (aperturaPorLink || "")} abrirId={aperturaPorLink} comercios={comercios} cupon={null} wspAdmin={cfg.wspAdmin || (cfg.locales.l1 || {}).wsp || ""} sinCta />}
+          <div id="lugares-comunidad" style={{ margin: "6px 0 12px", textAlign: "center" }}>
+            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 21, fontWeight: 800, color: "#F5C542" }}>📍 Lugares de la comunidad</div>
+            <div style={{ fontSize: 13, color: "#E8D9A8", marginTop: 3 }}>Tocá un lugar para ver todo sobre él y el beneficio que te da con tu cupón.</div>
+          </div>
+          {bLocales}
           {bIngresar}
           <div style={{ marginBottom: 14 }}>{bSumarse}</div>
           {bInstalar}

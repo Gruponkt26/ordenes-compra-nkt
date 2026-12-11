@@ -629,7 +629,7 @@ export function TarjetaComercio(props) {
       {opinando && <VentanaOpinionComercio c={c} cupon={props.cupon} onCerrar={function () { setOpinando(false); }} />}
       {props.cupon && props.cupon.wsp && <button onClick={function () { setReclamando(true); }} style={{ display: "block", width: "100%", marginTop: 10, padding: "9px", borderRadius: 10, border: "1px solid #3A3A3A", background: "none", color: "#B0A090", fontFamily: "inherit", fontSize: 12.5, cursor: "pointer" }}>⚠️ Tuve un problema con este comercio</button>}
       {reclamando && <VentanaReclamo c={c} cupon={props.cupon} onCerrar={function () { setReclamando(false); }} />}
-      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 10, padding: "8px 12px", marginTop: 14, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ Beneficio con tu cupón: {promoVigente(c)}{promoCuando(c) ? <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#F5D98A", marginTop: 2 }}>🕒 {promoCuando(c)}</span> : null}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
+      {promoVigente(c) && <div style={{ background: color + "22", border: "1px dashed " + color + "99", borderRadius: 12, padding: "13px 12px", marginTop: 16, textAlign: "center", fontSize: 15, color: "#F5C542", fontWeight: 800, boxShadow: "0 0 14px " + color + "55" }}>🎟️ Beneficio con tu cupón: <span style={{ display: "block", marginTop: 6, fontSize: 17, color: "#FFFFFF" }}>🎁 {promoVigente(c)}</span>{promoCuando(c) ? <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#F5D98A", marginTop: 2 }}>🕒 {promoCuando(c)}</span> : null}{c.promo_hasta ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>válido hasta el {fechaCorta(c.promo_hasta)}</span> : null}{c.promo_cond ? <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "#C8C8C8" }}>{c.promo_cond}</span> : null}</div>}
     </div>
   );
 }
@@ -2309,8 +2309,8 @@ export function GrupoNkt() {
             })()}
             {cfgListo && (function () {
               var bfs = benefsPara(cfg, l.id), pc = pctPara(cfg, l.id);
-              return <div style={{ background: l.color + "22", border: "1px dashed " + l.color + "99", borderRadius: 10, padding: "9px 12px", marginTop: 14, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ {bfs.length > 1 ? "Beneficios con tu cupón:" : "Beneficio con tu cupón:"}
-                {bfs.length ? bfs.map(function (b, i) { return <div key={i} style={{ marginTop: i ? 3 : 4 }}>🎁 {b}</div>; }) : <div style={{ marginTop: 4 }}>{pc + "% de descuento"}</div>}
+              return <div style={{ background: l.color + "22", border: "1px dashed " + l.color + "99", borderRadius: 12, padding: "13px 12px", marginTop: 16, textAlign: "center", fontSize: 15, color: "#F5C542", fontWeight: 800, boxShadow: "0 0 14px " + l.color + "55" }}>🎟️ {bfs.length > 1 ? "Beneficios con tu cupón:" : "Beneficio con tu cupón:"}
+                {bfs.length ? bfs.map(function (b, i) { return <div key={i} style={{ marginTop: i ? 5 : 6, fontSize: 17, color: "#FFFFFF" }}>🎁 {b}</div>; }) : <div style={{ marginTop: 6, fontSize: 20, color: "#FFFFFF" }}>{pc + "% de descuento"}</div>}
               </div>;
             })()}
           </div>
@@ -2319,16 +2319,18 @@ export function GrupoNkt() {
   // Los tres locales de Grupo Nkt, como una fila de logos: al tocar uno se abre su tarjeta con todo lo que se puede hacer (uno a la vez).
   // Y, en la misma grilla y sin división, los comercios adheridos: se tocan igual y abren su propia tarjeta (uno a la vez entre todos).
   var comercioSel = comercios.find(function (c) { return c.id === localSel; });
+  var chapa = function (txt, color) { return txt ? <span style={{ display: "block", width: "100%", marginTop: 6, padding: "4px 3px", borderRadius: 8, background: "linear-gradient(135deg,#F5C542,#D4A017)", color: "#2A1D05", fontSize: 11, fontWeight: 800, lineHeight: 1.2, textAlign: "center", overflowWrap: "break-word" }}>🎁 {txt}</span> : null; };
   var bLocales = (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: localSel ? 10 : 14 }}>
         {LOCALES_GRUPO.map(function (l) {
           var d = cfg.locales[l.id] || {}, on = localSel === l.id, hayDelivery = d.delivery === true && cupon;
           return (
-            <button key={l.id} onClick={function () { setLocalSel(on ? "" : l.id); }} aria-pressed={on} aria-label={l.nombre} style={{ position: "relative", cursor: "pointer", background: on ? l.color + "26" : "#111", border: "2px solid " + (on ? l.color : l.color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
+            <button key={l.id} onClick={function () { setLocalSel(on ? "" : l.id); }} aria-pressed={on} aria-label={l.nombre} style={{ position: "relative", cursor: "pointer", background: on ? l.color + "26" : "#111", border: "2px solid " + (on ? l.color : l.color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
               <span style={{ background: "#fff", borderRadius: 9, padding: "4px 6px", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 44, boxSizing: "border-box" }}>
                 <img src={l.logo} alt={l.nombre} style={{ maxWidth: "100%", maxHeight: 34, width: "auto", height: "auto", objectFit: "contain", display: "block" }} />
               </span>
+              {cfgListo && chapa(benefsPara(cfg, l.id).length > 1 ? benefsPara(cfg, l.id).length + " beneficios" : (benefsPara(cfg, l.id)[0] || pctPara(cfg, l.id) + "% OFF"))}
               {hayDelivery && <span title="Se puede pedir delivery" style={{ position: "absolute", top: -7, right: -5, width: 23, height: 23, borderRadius: 12, background: l.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🛵</span>}
             </button>
           );
@@ -2336,10 +2338,11 @@ export function GrupoNkt() {
         {comercios.map(function (c) {
           var color = c.color || "#1A6B8A", on = localSel === c.id;
           return (
-            <button key={"cm_" + c.id} onClick={function () { setLocalSel(on ? "" : c.id); }} aria-pressed={on} aria-label={c.nombre} style={{ position: "relative", cursor: "pointer", background: on ? color + "26" : "#111", border: "2px solid " + (on ? color : color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
+            <button key={"cm_" + c.id} onClick={function () { setLocalSel(on ? "" : c.id); }} aria-pressed={on} aria-label={c.nombre} style={{ position: "relative", cursor: "pointer", background: on ? color + "26" : "#111", border: "2px solid " + (on ? color : color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
               {c.logo
                 ? <span style={{ background: "#fff", borderRadius: 9, padding: "4px 6px", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 44, boxSizing: "border-box" }}><img src={c.logo} alt={c.nombre} style={{ maxWidth: "100%", maxHeight: 34, width: "auto", height: "auto", objectFit: "contain", display: "block" }} /></span>
                 : <span style={{ fontSize: 13, fontWeight: 800, color: color, lineHeight: 1.15, textAlign: "center" }}>{c.nombre}</span>}
+              {chapa(promoVigente(c))}
               {promoVigente(c) && <span title="Tiene beneficio con tu cupón" style={{ position: "absolute", top: -7, right: -5, width: 23, height: 23, borderRadius: 12, background: color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🎟️</span>}
             </button>
           );

@@ -390,13 +390,21 @@ async function sbLoadLocalesDatos() {
     var d = await r.json();
     var result={};
     (Array.isArray(d)?d:[]).forEach(function(x){result[x.local]=x;});
+    // «Fuera de servicio» de la ubicación de un local: se guarda aparte (en pautas) para no tocar las columnas de la tabla.
+    try {
+      var r2=await fetch(SURL+"/rest/v1/pautas?ambito=eq.ubic_fuera",{headers:SH});
+      var d2=await r2.json();
+      (Array.isArray(d2)?d2:[]).forEach(function(x){ try{ var o=JSON.parse(x.texto); if(o&&o.local&&o.fuera)result[o.local]={...(result[o.local]||{local:o.local}),fuera:true}; }catch(e3){} });
+    } catch(e2) {}
     return result;
   } catch(e) { return {}; }
 }
 async function sbSaveLocalDatos(datos) {
   try {
     var h={...SH,"Prefer":"resolution=merge-duplicates,return=minimal"};
-    var r=await fetch(SURL+"/rest/v1/locales_datos",{method:"POST",headers:h,body:JSON.stringify({...datos,updated_at:new Date().toISOString()})});
+    var fuera=!!datos.fuera, resto={...datos}; delete resto.fuera;
+    if(datos.local){ var ahora=new Date().toISOString(); try{ await fetch(SURL+"/rest/v1/pautas",{method:"POST",headers:h,body:JSON.stringify({id:"ubicfuera_"+datos.local,ambito:"ubic_fuera",texto:JSON.stringify({local:datos.local,fuera:fuera}),usuario:"gestion",created_at:ahora,updated_at:ahora})}); }catch(e4){} }
+    var r=await fetch(SURL+"/rest/v1/locales_datos",{method:"POST",headers:h,body:JSON.stringify({...resto,updated_at:new Date().toISOString()})});
     if(!r.ok){ var t=""; try{ t=await r.text(); }catch(e2){} return {ok:false,error:"HTTP "+r.status+" "+t.slice(0,300)}; }
     return {ok:true};
   } catch(e) { return {ok:false,error:String(e&&e.message||e)}; }
@@ -13193,6 +13201,8 @@ function PantallaCodigoFichaje({local, secreto, onSalir}){
 // Pantalla del local para fichar (QR y código que cambian cada 30 s): se muestra desde el módulo Fichaje de administración.
 // Herramientas para revisar la geolocalización del fichaje: medir la ubicación de este aparato contra la de cada local, y listar las marcas
 // que se hicieron sin ubicación, con GPS impreciso o lejos del local.
+// Un local con la ubicación «fuera de servicio» deja de compararse: es como si no tuviera ubicación cargada.
+function ubicOn(c){ return c&&!c.fuera?c:null; }
 function ProbarUbicacion({localesDatos}){
   var [pos,setPos]=useState(null);
   var [midiendo,setMidiendo]=useState(false);
@@ -13207,6 +13217,7 @@ function ProbarUbicacion({localesDatos}){
   }
   var filas=LOCALES.map(function(l){
     var c=(localesDatos||{})[l.id];
+    if(c&&c.fuera)return {l:l,fuera:true};
     if(!c||c.lat==null||c.lng==null)return {l:l,sinDatos:true};
     var d=pos?distanciaMetros(c,pos):null;
     return {l:l,d:d,imprecisa:pos?lecturaImprecisa(pos):false,lejos:pos?muyLejos(c,pos):false};
@@ -13223,7 +13234,7 @@ function ProbarUbicacion({localesDatos}){
           {filas.map(function(x){return(
             <div key={x.l.id} style={{display:"flex",justifyContent:"space-between",gap:8,borderTop:"1px solid #161616",padding:"3px 0"}}>
               <span style={{color:x.l.color}}>{x.l.emoji} {x.l.nombre}</span>
-              {x.sinDatos?<span style={{color:"#6E6E6E"}}>sin ubicación cargada</span>
+              {x.fuera?<span style={{color:"#D4A017"}}>⏸️ fuera de servicio</span>:x.sinDatos?<span style={{color:"#6E6E6E"}}>sin ubicación cargada</span>
               :<span style={{color:x.lejos?"#E0714A":"#4C9A5A"}}>a {fmtDistancia(x.d)} · {x.lejos?"🚫 no dejaría marcar":(x.imprecisa?"⚠️ lectura imprecisa, deja marcar":"✅ dejaría marcar")}</span>}
             </div>);})}
           <div style={{fontSize:10,color:"#6E6E6E",marginTop:4}}>Si estás en un local y la distancia a SU ubicación da grande, la ubicación cargada está mal: corregila desde el botón «Locales» del Registro, parado en el local.</div>
@@ -13240,7 +13251,7 @@ function InformeUbicacionFichajes({fichajes, localesDatos}){
   (fichajes||[]).forEach(function(f){
     if(f.manual||f.aparato==="manual"||String(f.fecha||"").substring(0,10)<desde)return;
     if(/Verificado con el código del local/.test(f.notas||""))return;
-    var c=(localesDatos||{})[f.local], motivo="", grave=false;
+    var c=ubicOn((localesDatos||{})[f.local]), motivo="", grave=false;
     if(f.lat==null||f.lng==null){ motivo="sin ubicación"; grave=true; }
     else if(/Ubicación imprecisa/.test(f.notas||"")){ var m=/±(\d+)/.exec(f.notas||""); motivo="GPS impreciso"+(m?" (±"+m[1]+" m)":""); }
     else if(c&&c.lat!=null&&c.lng!=null){ var d=distanciaMetros(c,{lat:f.lat,lng:f.lng}); if(d!=null&&d>RADIO_LOCAL){ motivo="a "+fmtDistancia(d)+" del local"; grave=true; } }
@@ -13443,7 +13454,7 @@ function PanelFichar(p){
   var localFijoHoy=(soyYo&&!coberturaVigente&&!(multiLocal&&eligioLocal)&&turnoHoyF&&!turnoHoyF.franco&&turnoHoyF.local&&turnoHoyF.local!==soyYo.local)?turnoHoyF.local:null;
   if(localFijoHoy)local=localFijoHoy;
   // Recién acá se sabe el local definitivo: la distancia se mide contra ése, no contra el último que quedó guardado en el navegador.
-  var coordsLocal=(p.localesDatos||{})[local];
+  var coordsLocal=ubicOn((p.localesDatos||{})[local]);
   var codigoVerif=!!codigoOk&&codigoOk.local===local&&codigoOk.hasta>Date.now();
   // Administración (Sofía, Belen) marca desde cualquier lugar: no se pide estar en el local ni el código.
   var libre=!!p.esAdmin;
@@ -14774,7 +14785,7 @@ function PanelFichajes(p){
   // La distancia de una marca a su local, cuando se saben las dos puntas.
   function lejosDe(f){
     if(!f||f.lat==null)return null;
-    var d=distanciaMetros(localesDatos[f.local],{lat:f.lat,lng:f.lng});
+    var d=distanciaMetros(ubicOn(localesDatos[f.local]),{lat:f.lat,lng:f.lng});
     return (d==null||d<=RADIO_LOCAL)?null:d;
   }
 
@@ -14888,7 +14899,7 @@ function PanelFichajes(p){
         {f.cara===false&&<span title="El navegador no vio una cara" style={{fontSize:10}}>⚠️</span>}
         {f.lat!=null&&f.lng!=null
           ?(function(){
-              var d=distanciaMetros(localesDatos[f.local],{lat:f.lat,lng:f.lng}), lejos=d!=null&&d>RADIO_LOCAL;
+              var d=distanciaMetros(ubicOn(localesDatos[f.local]),{lat:f.lat,lng:f.lng}), lejos=d!=null&&d>RADIO_LOCAL;
               return <button onClick={function(){setMapaDe(f);}}
                 title={d!=null?("Marcó a "+fmtDistancia(d)+" del local · tocá para ver el mapa"):"Tocá para ver dónde marcó"}
                 style={{fontSize:10,fontWeight:700,color:lejos?"#C1440E":"#3A7D44",background:lejos?"#C1440E18":"none",border:lejos?"1px solid #C1440E66":"none",borderRadius:6,padding:lejos?"2px 6px":0,cursor:"pointer",fontFamily:"'Inter',sans-serif"}}>📍{d!=null?fmtDistancia(d):"mapa"}{lejos?" 🗺️ ver mapa":""}</button>;
@@ -14957,6 +14968,8 @@ function PanelFichajes(p){
                   {tomando===l.id?"Leyendo…":(tiene?"Tomar de nuevo":"Tomar acá")}
                 </button>
                 <button onClick={function(){pegarUbicacion(l);}} style={{...BS("#222"),padding:"7px 13px",fontSize:11.5,color:"#888"}}>Pegar coordenadas</button>
+                <button onClick={function(){ if(p.onSaveLocalDatos)p.onSaveLocalDatos({...d, id:d.id||(l.id+"_datos"), local:l.id, fuera:!d.fuera}); }} style={{...BS(d.fuera?"#7A5A12":"#222"),padding:"7px 13px",fontSize:11.5,color:d.fuera?"#fff":"#888"}}>{d.fuera?"▶️ Reactivar ubicación":"⏸️ Fuera de servicio"}</button>
+                {d.fuera&&<div style={{flexBasis:"100%",fontSize:10.5,color:"#D4A017"}}>⏸️ Ubicación fuera de servicio: no se compara con nada (se conserva la cargada) hasta que la reactives.</div>}
               </div>
             );
           })}
@@ -15298,8 +15311,8 @@ function PanelFichajes(p){
       </div>)}
 
       {mapaDe&&(function(){
-        var f=mapaDe, d=distanciaMetros(localesDatos[f.local],{lat:f.lat,lng:f.lng}), lejos=d!=null&&d>RADIO_LOCAL;
-        var loc=localesDatos[f.local];
+        var f=mapaDe, d=distanciaMetros(ubicOn(localesDatos[f.local]),{lat:f.lat,lng:f.lng}), lejos=d!=null&&d>RADIO_LOCAL;
+        var loc=ubicOn(localesDatos[f.local]);
         return(
           <div onClick={function(){setMapaDe(null);}} style={{position:"fixed",inset:0,background:"#000D",zIndex:95,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
             <div onClick={function(e){e.stopPropagation();}} style={{background:"#111",border:"1px solid "+(lejos?"#C1440E88":"#2A2A2A"),borderRadius:14,padding:14,width:"100%",maxWidth:520}}>
@@ -15328,7 +15341,7 @@ function PanelFichajes(p){
               {foto.lat?<a href={"https://maps.google.com/?q="+foto.lat+","+foto.lng} target="_blank" rel="noreferrer" style={{color:"#1A6B8A",marginLeft:8}}>📍 dónde</a>:null}
               {(function(){
                 if(!foto.lat)return null;
-                var d=distanciaMetros(localesDatos[foto.local],{lat:foto.lat,lng:foto.lng});
+                var d=distanciaMetros(ubicOn(localesDatos[foto.local]),{lat:foto.lat,lng:foto.lng});
                 if(d==null)return <span style={{color:"#6E6E6E",marginLeft:8}}>· sin ubicación del local para comparar</span>;
                 return <span style={{color:d>RADIO_LOCAL?"#C1440E":"#3A7D44",marginLeft:8}}>· a {fmtDistancia(d)} del local</span>;
               })()}

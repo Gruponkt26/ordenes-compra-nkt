@@ -35,8 +35,6 @@ function pctTexto(c) { return c.estado === "usado" ? (c.beneficio || c.pct + "%"
 // Varios beneficios por local: uno por renglón. benefPara los junta en una sola frase; benefsPara los da en lista.
 export function benefsPara(cfg, local) { return String(((cfg && cfg.cuponBenefLocal) || {})[local] || "").split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean); }
 export function benefPara(cfg, local) { return benefsPara(cfg, local).join(" · "); }
-// Un local puede quedar «fuera de servicio» por un tiempo: se ve en la comunidad pero sin beneficios ni delivery.
-export function fueraDeServicio(cfg, local) { return !!(((cfg && cfg.locales) || {})[local] || {}).fuera; }
 function valoresPorLocal(cfg) { return LOCALES_GRUPO.map(function (l) { return { n: l.nombre, p: pctPara(cfg, l.id), b: benefPara(cfg, l.id) }; }); }
 function mismoValor(cfg) { var v = valoresPorLocal(cfg); return v.every(function (x) { return x.p === v[0].p && x.b === v[0].b; }); }
 // "10% de descuento" o, si cambia según el local, "El Bodegón Nkt 10% · Kusama 1 vino de regalo · …".
@@ -1908,7 +1906,7 @@ function ValoresPorLocal(props) {
           <div style={{ fontSize: 14.5, fontWeight: 800, color: "#F5C542", marginBottom: 9, lineHeight: 1.3, textAlign: "center" }}>{props.titulo || "👇 Lo que vale tu cupón hoy según el lugar donde lo uses"}</div>
           {props.sub && <div style={{ fontSize: 12, color: "#E8D9A8", margin: "-5px 0 9px" }}>{props.sub}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
-            {LOCALES_GRUPO.filter(function (l) { return !fueraDeServicio(cfgT, l.id); }).map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefsPara(cfgT, l.id).join("\n"), pct: pctPara(cfgT, l.id) }); })}
+            {LOCALES_GRUPO.map(function (l) { return Tarjeta({ id: l.id, nombre: l.nombre, color: l.color, benef: benefsPara(cfgT, l.id).join("\n"), pct: pctPara(cfgT, l.id) }); })}
             {proms.map(function (c) { return Tarjeta({ id: "c_" + c.id, nombre: c.nombre, color: c.color || "#1A6B8A", benef: promoVigente(c), sub: promoCuando(c, true) }); })}
           </div>
           {proms.length > 0 && <div style={{ fontSize: 11, color: "#C8B27A", marginTop: 8 }}>Cada comercio da su beneficio mostrando tu cupón.</div>}
@@ -2270,12 +2268,7 @@ export function GrupoNkt() {
               <div style={{ fontSize: 16, fontWeight: 800, color: l.color === "#1A6B8A" ? "#4CB6DC" : "#F0EDE8" }}>{l.nombre}</div>
               <div style={{ fontSize: 12.5, color: "#C8C8C8", lineHeight: 1.35 }}>{l.desc}</div>
             </div>
-            {fueraDeServicio(cfg, l.id) ? (
-              <div>
-                <div style={{ background: "#2A2A2A", border: "1px solid #4A4A4A", borderRadius: 12, padding: "12px", marginTop: 12, textAlign: "center", color: "#E0E0E0", fontSize: 13.5, fontWeight: 700, lineHeight: 1.45 }}>⏸️ Fuera de servicio por el momento. ¡Pronto vuelve!</div>
-                <button onClick={function () { setLocalSel(""); }} style={{ ...boton, width: "100%", cursor: "pointer", background: "none", marginTop: 8 }}>cerrar ▴</button>
-              </div>
-            ) : (function () {
+            {(function () {
               // Botón principal de cada local: Pedir delivery si lo tiene habilitado; Reservar en Colantonio's; si no, Cómo llegar. El resto se abre con «ver más».
               var abierto = true;   // la tarjeta ya se abrió al tocar el logo: se ve todo
               var hayDelivery = d.delivery === true && cupon;
@@ -2314,7 +2307,7 @@ export function GrupoNkt() {
                 </div>
               );
             })()}
-            {cfgListo && !fueraDeServicio(cfg, l.id) && (function () {
+            {cfgListo && (function () {
               var bfs = benefsPara(cfg, l.id), pc = pctPara(cfg, l.id);
               return <div style={{ background: l.color + "22", border: "1px dashed " + l.color + "99", borderRadius: 10, padding: "9px 12px", marginTop: 14, textAlign: "center", fontSize: 13, color: "#F0EDE8", fontWeight: 700 }}>🎟️ {bfs.length > 1 ? "Beneficios con tu cupón:" : "Beneficio con tu cupón:"}
                 {bfs.length ? bfs.map(function (b, i) { return <div key={i} style={{ marginTop: i ? 3 : 4 }}>🎁 {b}</div>; }) : <div style={{ marginTop: 4 }}>{pc + "% de descuento"}</div>}
@@ -2330,13 +2323,12 @@ export function GrupoNkt() {
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: localSel ? 10 : 14 }}>
         {LOCALES_GRUPO.map(function (l) {
-          var d = cfg.locales[l.id] || {}, on = localSel === l.id, hayDelivery = d.delivery === true && cupon && !fueraDeServicio(cfg, l.id), fuera = fueraDeServicio(cfg, l.id);
+          var d = cfg.locales[l.id] || {}, on = localSel === l.id, hayDelivery = d.delivery === true && cupon;
           return (
-            <button key={l.id} onClick={function () { setLocalSel(on ? "" : l.id); }} aria-pressed={on} aria-label={l.nombre} style={{ position: "relative", cursor: "pointer", background: on ? l.color + "26" : "#111", border: "2px solid " + (on ? l.color : l.color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", flexDirection: "column", gap: 4, alignItems: "center", justifyContent: "center", fontFamily: "inherit", opacity: fuera ? 0.55 : 1 }}>
-              <span style={{ background: "#fff", borderRadius: 9, padding: "4px 6px", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 44, boxSizing: "border-box", filter: fuera ? "grayscale(1)" : "none" }}>
+            <button key={l.id} onClick={function () { setLocalSel(on ? "" : l.id); }} aria-pressed={on} aria-label={l.nombre} style={{ position: "relative", cursor: "pointer", background: on ? l.color + "26" : "#111", border: "2px solid " + (on ? l.color : l.color + "66"), borderRadius: 14, padding: "10px 6px", minHeight: 74, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
+              <span style={{ background: "#fff", borderRadius: 9, padding: "4px 6px", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 44, boxSizing: "border-box" }}>
                 <img src={l.logo} alt={l.nombre} style={{ maxWidth: "100%", maxHeight: 34, width: "auto", height: "auto", objectFit: "contain", display: "block" }} />
               </span>
-              {fuera && <span style={{ fontSize: 10, fontWeight: 800, color: "#D0D0D0", letterSpacing: 0.5, textTransform: "uppercase" }}>Fuera de servicio</span>}
               {hayDelivery && <span title="Se puede pedir delivery" style={{ position: "absolute", top: -7, right: -5, width: 23, height: 23, borderRadius: 12, background: l.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🛵</span>}
             </button>
           );
@@ -3370,12 +3362,6 @@ function PanelComunidadGeneral() {
                 <textarea value={(cfg.cuponBenefLocal || {})[l.id] || ""} maxLength={240} rows={3} placeholder={"Uno por renglón. Vacío = solo el descuento"} onChange={function (e) { var v = e.target.value; setCfg(function (c) { var o = { ...(c.cuponBenefLocal || {}) }; if (v.trim()) o[l.id] = v; else delete o[l.id]; return { ...c, cuponBenefLocal: o }; }); }} style={{ ...sel, resize: "vertical", fontFamily: "inherit" }} />
               </div>
             );
-          })}
-        </div>
-        <div style={{ fontSize: 11, color: "#8C8C8C", margin: "6px 0 4px" }}>⏸️ Fuera de servicio (se ve en la comunidad, sin beneficios ni delivery)</div>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
-          {LOCALES_GRUPO.map(function (l) {
-            return <label key={l.id} style={{ fontSize: 12.5, color: l.color, fontWeight: 700, display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}><input type="checkbox" checked={fueraDeServicio(cfg, l.id)} onChange={function (e) { var on = e.target.checked; setCfg(function (c) { var ls = { ...(c.locales || {}) }; ls[l.id] = { ...(ls[l.id] || {}), fuera: on }; return { ...c, locales: ls }; }); }} />{l.nombre}</label>;
           })}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

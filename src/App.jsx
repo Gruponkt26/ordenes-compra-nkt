@@ -6,6 +6,7 @@ import { PanelComunidad, PanelComunidadCajero, MovimientoComunidad, setEmpleados
 import { SURL, SKEY, SH, LOCALES, CONCESION, getLocal, fmtDate, fmtHora, fechaHora, INP, BS, GH } from "./comun.js";
 import PanelComandas, { PanelCocina, PantallaCadete, mediosDeLocal, normalizarMedio, cargarPagosComandas, turnoDe as turnoDeComanda, turnosLocal } from "./comandas.jsx";
 import ChatEquipo from "./chat.jsx";
+import PanelAfip from "./afip.jsx";
 import NovedadesApp from "./novedadesapp.jsx";
 import { PanelCompetencia } from "./opiniones.jsx";
 
@@ -31801,6 +31802,11 @@ export default function App() {
     try{ var dr2=JSON.parse(x.texto||"{}"); reclamosFact[String(x.id).replace(/^reclamo_/,"")]=dr2; }catch(e){}
   });
   RECLAMOS_FACTURA=reclamosFact;
+  var afipComps={};
+  pautas.forEach(function(x){
+    if(x.ambito!=="afip_comp")return;
+    try{ afipComps[x.id]=JSON.parse(x.texto||"{}"); }catch(e){}
+  });
   var papelera=[];
   pautas.forEach(function(x){
     if(x.ambito!=="venc_papelera")return;
@@ -32826,7 +32832,7 @@ export default function App() {
               {id:"finanzas",label:"📈 Finanzas",color:"#8B2FC9"},
               {id:"config",label:"⚙️ Config",color:"#8C8C8C"},
             ];
-            var vistaFinanzas=["iva","iibb","cruzados","resultados","ventasegresos"].includes(vista);
+            var vistaFinanzas=["iva","iibb","cruzados","resultados","ventasegresos","afip"].includes(vista);
             var modActivo=vista==="dashboard"?"dashboard":vista==="egresos"||vista==="gastos"?"egresos":vista==="cierres"?"cierres":vista==="vencimientos"?"vencimientos":vistaFinanzas?"finanzas":"egresos";
             return(
               <div>
@@ -32857,7 +32863,7 @@ export default function App() {
                 {/* Sub-tabs de Finanzas */}
                 {modActivo==="finanzas"&&(
                   <div style={{display:"flex",gap:5,marginBottom:12,flexWrap:"wrap"}}>
-                    {[["resultados","📈 Resultados","#8B2FC9"],["iva","🧾 IVA","#3A7D44"],["iibb","🧾 IIBB","#D4A017"],["cruzados","🔀 Cruzados","#E07B00"],["ventasegresos","🧮 Ventas y Egresos","#1A6B8A"]].map(function(t){return(
+                    {[["resultados","📈 Resultados","#8B2FC9"],["iva","🧾 IVA","#3A7D44"],["iibb","🧾 IIBB","#D4A017"],["cruzados","🔀 Cruzados","#E07B00"],["ventasegresos","🧮 Ventas y Egresos","#1A6B8A"],["afip","🏛️ AFIP","#C9A227"]].map(function(t){return(
                       <button key={t[0]} onClick={function(){setVista(t[0]);}} style={{padding:"7px 14px",borderRadius:8,border:"1px solid "+(vista===t[0]?t[2]:"#1E1E1E"),background:vista===t[0]?t[2]+"22":"#111",color:vista===t[0]?t[2]:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:12,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>
                     );})}
                   </div>
@@ -33523,6 +33529,17 @@ export default function App() {
 
           {esAdmin&&enOrdenes&&vista==="analytics"&&(
             <PanelAnalytics ordenes={ordenes} proveedores={proveedores}/>
+          )}
+
+          {esSofia&&modulo==="admin"&&vista==="afip"&&(
+            <PanelAfip gastos={gastos} comprobantes={afipComps} locales={LOCALES} facturacion={FACTURACION} reclamos={RECLAMOS_FACTURA}
+              onSaveMes={function(id,o){guardarOfPauta("afip_comp",{id:id,...o});}}
+              onBorrarMes={function(id){borrarPauta(id);}}
+              onMarcarFacturada={function(g,cuitId,fechaF){
+                guardarEgresoConOficina({...g,facturado:true,facturacion:cuitId});
+                if(fechaF)GUARDAR_FF(g.id,fechaF);
+                if(RECLAMOS_FACTURA[g.id]&&RECLAMOS_FACTURA[g.id].estado==="pendiente")GUARDAR_RECLAMO(g.id,{...RECLAMOS_FACTURA[g.id],estado:"recibida",recibida:new Date().toISOString().split("T")[0]});
+              }}/>
           )}
 
           {esSofia&&modulo==="admin"&&vista==="ventasegresos"&&(

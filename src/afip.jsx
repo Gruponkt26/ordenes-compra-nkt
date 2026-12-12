@@ -138,26 +138,36 @@ export default function PanelAfip(p) {
   var pendiente = function (id) { return rec[id] && rec[id].estado === "pendiente"; };
 
   // Por local.
+  var porProv = {};   // {local: {proveedor: {afip, anotada, reclamar, n}}}
+  var tocarP = function (loc, nom) { var L = (porProv[loc] = porProv[loc] || {}); var k = String(nom || "Sin proveedor").trim() || "Sin proveedor"; return (L[k] = L[k] || { afip: 0, anotada: 0, reclamar: 0, n: 0 }); };
   var porLocal = {}; var tocar = function (id) { return (porLocal[id] = porLocal[id] || { afip: 0, anotada: 0, reclamar: 0, nReclamar: 0 }); };
-  cruce.filas.forEach(function (x) { if (x.estado === "nc") { tocar("_sin").afip += x.c.m; return; } tocar(x.g ? x.g.local : "_sin").afip += x.c.m; });
+  cruce.filas.forEach(function (x) {
+    var loc = x.g && x.estado !== "nc" ? x.g.local : "_sin";
+    tocar(loc).afip += x.c.m; var pp = tocarP(loc, loc === "_sin" ? x.c.d : x.g.concepto); pp.afip += x.c.m;
+  });
   var anotadasNoAfip = [];
   gastos.forEach(function (g) {
     if (g.fecha.slice(0, 7) !== mes) return;
     if (g.facturado && (!g.facturacion || cuitsCargados[g.facturacion])) {
-      tocar(g.local).anotada += parseFloat(g.monto);
+      tocar(g.local).anotada += parseFloat(g.monto); tocarP(g.local, g.concepto).anotada += parseFloat(g.monto);
       if (!cruce.usados[g.id] && hayDatos) anotadasNoAfip.push(g);
     }
-    if (pendiente(g.id) && !g.facturado) { var t = tocar(g.local); t.reclamar += parseFloat(g.monto); t.nReclamar++; }
+    if (pendiente(g.id) && !g.facturado) { var t = tocar(g.local); t.reclamar += parseFloat(g.monto); t.nReclamar++; var pr = tocarP(g.local, g.concepto); pr.reclamar += parseFloat(g.monto); pr.n++; }
   });
   Object.keys(rec).forEach(function (k) {   // compras a cuenta corriente (no son egresos)
     var r = rec[k]; if (!/^mov_/.test(k) || !r || r.estado !== "pendiente" || String(r.fecha || "").slice(0, 7) !== mes) return;
     var t = tocar(r.local || "_sin"); t.reclamar += parseFloat(r.monto) || 0; t.nReclamar++;
+    var pr = tocarP(r.local || "_sin", String(r.concepto || "").replace(/\s·\s(compra|pago)$/, "")); pr.reclamar += parseFloat(r.monto) || 0; pr.n++;
   });
   var ids = LOCS.map(function (l) { return l.id; }).filter(function (id) { return porLocal[id]; });
   if (porLocal._sin) ids.push("_sin");
   var tot = { afip: 0, anotada: 0, reclamar: 0 }; ids.forEach(function (id) { tot.afip += porLocal[id].afip; tot.anotada += porLocal[id].anotada; tot.reclamar += porLocal[id].reclamar; });
   var nombreLocal = function (id) { var l = LOCS.find(function (x) { return x.id === id; }); return id === "_sin" ? "❓ Sin local (no cargadas)" : (l ? (l.emoji || "") + " " + l.nombre : id); };
 
+  var detalleProv = ids.map(function (id) {
+    var L = porProv[id] || {}, nombres = Object.keys(L).sort(function (a, b) { return Math.max(L[b].afip, L[b].anotada, L[b].reclamar) - Math.max(L[a].afip, L[a].anotada, L[a].reclamar); });
+    return { id: id, nombres: nombres, L: L };
+  });
   var listaNoCargada = cruce.filas.filter(function (x) { return x.estado === "nocargada"; });
   var listaSinFactura = cruce.filas.filter(function (x) { return x.estado === "sinfactura"; });
   var listaOtroCuit = cruce.filas.filter(function (x) { return x.estado === "otrocuit"; });
@@ -245,6 +255,39 @@ export default function PanelAfip(p) {
           </table>
         </div>
         <div style={{ fontSize: 10.5, color: "#6E6E6E", marginTop: 8, lineHeight: 1.5 }}>El local de cada factura de AFIP sale del egreso con el que coincide (mismo importe, fecha cercana y proveedor parecido). Las que no coinciden con ningún egreso quedan «sin local». Importes con IVA incluido. Las notas de crédito restan.</div>
+      </div>
+
+      <div style={carta}>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>🚚 Detalle por proveedor · {mes}</div>
+        <div style={{ fontSize: 11, color: "#8C8C8C", marginBottom: 8 }}>Tocá un local para ver proveedor por proveedor: lo que figura en AFIP, lo anotado como facturado y lo que falta reclamar.</div>
+        {detalleProv.length === 0 && <div style={{ fontSize: 12, color: "#6E6E6E" }}>Sin movimientos en este mes.</div>}
+        {detalleProv.map(function (d) {
+          var ab = !!abierto["prov_" + d.id], t = porLocal[d.id];
+          return (
+            <div key={d.id} style={{ borderTop: "1px solid #1A1A1A" }}>
+              <div onClick={function () { setAbierto({ ...abierto, ["prov_" + d.id]: !ab }); }} style={{ cursor: "pointer", padding: "9px 2px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ flex: 1, minWidth: 140, fontSize: 13, fontWeight: 800 }}>{ab ? "▾" : "▸"} {nombreLocal(d.id)} <span style={{ fontWeight: 400, color: "#8C8C8C", fontSize: 11 }}>· {d.nombres.length} proveedor{d.nombres.length === 1 ? "" : "es"}</span></span>
+                <span style={{ fontSize: 11, color: "#8C8C8C" }}>{hayDatos ? "AFIP " + fmt(t.afip) + " · " : ""}facturado {fmt(t.anotada)} · <span style={{ color: t.reclamar ? "#D4A017" : "#8C8C8C" }}>a reclamar {fmt(t.reclamar)}</span></span>
+              </div>
+              {ab && (
+                <div style={{ overflowX: "auto", paddingBottom: 8 }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 440 }}>
+                    <thead><tr style={{ color: "#6E6E6E", fontSize: 10, textTransform: "uppercase" }}><th style={{ textAlign: "left", padding: "3px 6px" }}>Proveedor</th><th style={{ textAlign: "right", padding: "3px 6px" }}>AFIP</th><th style={{ textAlign: "right", padding: "3px 6px" }}>Facturado</th><th style={{ textAlign: "right", padding: "3px 6px" }}>A reclamar</th></tr></thead>
+                    <tbody>{d.nombres.map(function (n) {
+                      var x = d.L[n];
+                      return <tr key={n} style={{ borderTop: "1px solid #161616" }}>
+                        <td style={{ padding: "5px 6px" }}>{n}</td>
+                        <td style={{ padding: "5px 6px", textAlign: "right", color: hayDatos ? "#F0EDE8" : "#6E6E6E" }}>{hayDatos ? fmt(x.afip) : "—"}</td>
+                        <td style={{ padding: "5px 6px", textAlign: "right" }}>{fmt(x.anotada)}</td>
+                        <td style={{ padding: "5px 6px", textAlign: "right", color: x.reclamar ? "#D4A017" : "#6E6E6E" }}>{fmt(x.reclamar)}{x.n ? " (" + x.n + ")" : ""}</td>
+                      </tr>;
+                    })}</tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {hayDatos && secc("nocargada", "🔴 Figuran en AFIP y no están cargadas en Egresos", "#E0714A", listaNoCargada.length, listaNoCargada.map(function (x) { return filaC(x); }))}

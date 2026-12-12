@@ -6173,6 +6173,49 @@ function PanelProveedoresLocal({localId, gastos}){
   );
 }
 
+// Facturas que hay que reclamarle a los proveedores, de un local: egresos y compras marcados «Reclamar factura» que todavía no llegaron.
+function facturasPorReclamar(gastos, localId){
+  var hoyR=new Date().toISOString().split("T")[0], lista=[];
+  Object.keys(RECLAMOS_FACTURA).forEach(function(k){
+    var r=RECLAMOS_FACTURA[k]; if(!r||r.estado!=="pendiente")return;
+    var g=(gastos||[]).find(function(x){return String(x.id)===k;});
+    var esMov=/^mov_/.test(k);
+    if(!g&&!esMov&&(gastos||[]).length>0)return;        // el egreso se borró: el reclamo quedó huérfano
+    if(g&&g.facturado)return;                           // ya tiene factura
+    var loc=(g&&g.local)||r.local; if(localId&&loc!==localId)return;
+    var base=r.desde||(g&&g.fecha)||r.fecha||hoyR;
+    lista.push({id:k,concepto:(g&&g.concepto)||r.concepto||"Egreso",monto:parseFloat((g&&g.monto)||r.monto)||0,fecha:(g&&g.fecha)||r.fecha||base,local:loc,
+      dias:Math.max(0,Math.round((new Date(hoyR+"T12:00:00")-new Date(base+"T12:00:00"))/86400000))});
+  });
+  return lista.sort(function(a,b){return b.dias-a.dias;});
+}
+function PanelFacturasReclamar({localId, gastos}){
+  var lista=facturasPorReclamar(gastos,localId);
+  var total=lista.reduce(function(a,x){return a+x.monto;},0);
+  var fmt=function(n){return "$"+(Math.round(n)||0).toLocaleString("es-AR");};
+  return(
+    <div style={{background:"#111",border:"1px solid #1E1E1E",borderRadius:12,padding:"14px 16px"}}>
+      <div style={{fontSize:14,fontWeight:800,marginBottom:2}}>🧾 Facturas por reclamar</div>
+      <div style={{fontSize:11,color:"#8C8C8C",marginBottom:10,lineHeight:1.5}}>Egresos y compras de este local marcados «Reclamar factura al proveedor» que todavía no llegaron. Cuando llega la factura, tocá «Ya llegó» y sale de la lista.</div>
+      {lista.length===0&&<div style={{fontSize:12.5,color:"#3A7D44",padding:"8px 0"}}>✅ No hay facturas por reclamar en este local.</div>}
+      {lista.length>0&&<div style={{fontSize:12,color:"#D4A017",fontWeight:700,marginBottom:6}}>{lista.length} factura{lista.length===1?"":"s"} · {fmt(total)} sin factura</div>}
+      {lista.map(function(x){
+        var viejo=x.dias>=30;
+        return(
+          <div key={x.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderTop:"1px solid #1A1A1A",flexWrap:"wrap"}}>
+            <div style={{flex:1,minWidth:150}}>
+              <div style={{fontSize:13,fontWeight:700,color:"#F0EDE8"}}>{x.concepto}</div>
+              <div style={{fontSize:11,color:"#8C8C8C",marginTop:2}}>{fmtDate(x.fecha)} · <span style={{color:viejo?"#E0714A":"#D4A017",fontWeight:700}}>hace {x.dias} día{x.dias===1?"":"s"}</span></div>
+            </div>
+            <div style={{fontSize:13,fontWeight:800,color:"#F0EDE8"}}>{fmt(x.monto)}</div>
+            <button onClick={function(){ if(window.confirm("¿Ya llegó la factura de «"+x.concepto+"»?\n\nSe saca de las facturas por reclamar."))GUARDAR_RECLAMO(x.id,{...RECLAMOS_FACTURA[x.id],estado:"recibida",recibida:new Date().toISOString().split("T")[0]}); }} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #3A7D44",background:"#14301A",color:"#8FD19A",fontFamily:"'Inter',sans-serif",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>Ya llegó</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PanelLocales({docsLocal, onSaveDoc, onDeleteDoc, deportes, extrasDep, locales, localesDatos, localesObras, recetas, usuario, onSaveDatos, onSaveObra, onDeleteObra, onSaveEgreso, onSaveReceta, onDeleteReceta, gastosFijosOf, pagosFijosOf, onSaveGastoFijoOf, onDeleteGastoFijoOf, onSavePagoFijoOf, onDeletePagoFijoOf, onDeleteEgreso, gastosTodos, localInicial, tabInicial, onLocalInicialUsado, renderVencimientos, onSaldarOficina, renderConcesion, cargasSocialesRL, renderPagoF931, onBorrarEgresoOficina, cierresRL, sueldosRL, adelantosRL, retirosRL, aportesRL, corrRL}){
   var [localSel,setLocalSel]=useState(null);
   var [tab,setTab]=useState("datos");
@@ -6313,7 +6356,7 @@ function PanelLocales({docsLocal, onSaveDoc, onDeleteDoc, deportes, extrasDep, l
 
       {/* Tabs */}
       <div style={{display:"flex",gap:5,marginBottom:14,flexWrap:"wrap"}}>
-        {(localSel.id==="dep"?[["datos","📋 Datos"],["resumen","📊 Resumen"],["gestion","🎾 Gestión"],["vencimientos","📅 Vencimientos"],["deuda","💳 Deuda"],["proveedores","🚚 Proveedores"],["obras","🏗️ Obras"],["documentos","📁 Documentos"]]:[["datos","📋 Datos"]].concat([["resumen","📊 Resumen"]]).concat(localSel.id!=="l4"?[["metricas","📈 Métricas"]]:[]).concat(localSel.id!=="l4"?[["checklist","✅ Checklist"]]:[["contador","🧮 Contador"]]).concat([["vencimientos","📅 Vencimientos"],["deuda","💳 Deuda"]]).concat([["proveedores","🚚 Proveedores"]]).concat([["obras","🏗️ Obras"],["documentos","📁 Documentos"]]).concat(localSel.id!=="l4"?[["recetas","🍳 Recetas"]]:[])).map(function(t){return(
+        {(localSel.id==="dep"?[["datos","📋 Datos"],["resumen","📊 Resumen"],["gestion","🎾 Gestión"],["vencimientos","📅 Vencimientos"],["deuda","💳 Deuda"],["proveedores","🚚 Proveedores"],["obras","🏗️ Obras"],["documentos","📁 Documentos"]]:[["datos","📋 Datos"]].concat([["resumen","📊 Resumen"]]).concat(localSel.id!=="l4"?[["metricas","📈 Métricas"]]:[]).concat(localSel.id!=="l4"?[["checklist","✅ Checklist"]]:[["contador","🧮 Contador"]]).concat([["vencimientos","📅 Vencimientos"],["deuda","💳 Deuda"]]).concat([["proveedores","🚚 Proveedores"]]).concat([["facturas","🧾 Facturas"+(facturasPorReclamar(gastosTodos,localSel.id).length?" ("+facturasPorReclamar(gastosTodos,localSel.id).length+")":"")]]).concat([["obras","🏗️ Obras"],["documentos","📁 Documentos"]]).concat(localSel.id!=="l4"?[["recetas","🍳 Recetas"]]:[])).map(function(t){return(
           <button key={t[0]} onClick={function(){setTab(t[0]);}} style={{padding:"7px 14px",borderRadius:8,border:"1px solid "+(tab===t[0]?localSel.color:"#1E1E1E"),background:tab===t[0]?localSel.color+"22":"#111",color:tab===t[0]?localSel.color:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:12,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>
         );})}
       </div>
@@ -6329,6 +6372,8 @@ function PanelLocales({docsLocal, onSaveDoc, onDeleteDoc, deportes, extrasDep, l
       {/* Tab Resumen de egresos (sólo la Oficina) */}
       {tab==="contador"&&localSel.id==="l4"&&<PanelContadorOficina gastos={gastosTodos} usuario={usuario} onSave={onSaveEgreso} onBorrar={onBorrarEgresoOficina}/>}
       {tab==="resumen"&&localSel.id==="l4"&&<PanelResumenOficina gastos={gastosTodos} onRepartir={onSaveEgreso} onBorrar={onBorrarEgresoOficina} onSaldar={onSaldarOficina}/>}
+
+      {tab==="facturas"&&<PanelFacturasReclamar localId={localSel.id} gastos={gastosTodos}/>}
 
       {/* Tab Recetas */}
       {tab==="recetas"&&(

@@ -11366,6 +11366,46 @@ function localQuePaga(g){
   }
   return null;
 }
+// Egresos ▸ 💵 Caja menor: los gastos que se cargaron desde lo que anotó el cajero al cerrar la caja (id «egcaja_<cierre>»), de todas las áreas.
+function PanelEgresosCajaMenor({gastos}){
+  var lista=(gastos||[]).filter(function(g){return String(g.id||"").indexOf("egcaja_")===0;});
+  var meses=[...new Set(lista.map(function(g){return String(g.fecha||"").slice(0,7);}).filter(Boolean))].sort().reverse();
+  var [mes,setMes]=useState("todos");
+  var [loc,setLoc]=useState("all");
+  var fmt=function(n){return "$"+(Math.round(n)||0).toLocaleString("es-AR");};
+  var vis=lista.filter(function(g){return (mes==="todos"||String(g.fecha||"").slice(0,7)===mes)&&(loc==="all"||g.local===loc);}).sort(function(a,b){return String(b.fecha||"").localeCompare(String(a.fecha||""));});
+  var total=vis.reduce(function(a,g){return a+(parseFloat(g.monto)||0);},0);
+  var chip=function(on,c){return {padding:"4px 11px",borderRadius:20,border:"1px solid "+(on?c:"#1A1A1A"),background:on?c+"22":"none",color:on?c:"#7E7E7E",fontSize:11,cursor:"pointer",fontFamily:"'Inter',sans-serif"};};
+  return(
+    <div>
+      <div style={{background:"#111",border:"1px solid #1E1E1E",borderRadius:12,padding:"12px 14px",marginBottom:12}}>
+        <div style={{fontSize:13.5,fontWeight:800}}>💵 Gastos cargados desde caja menor</div>
+        <div style={{fontSize:11,color:"#8C8C8C",marginTop:3,lineHeight:1.5}}>Son los egresos en efectivo que anotó el cajero al cerrar la caja y que después se cargaron como gasto desde Novedades. Acá se ven juntos, aunque cada uno esté en su área.</div>
+      </div>
+      <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10,alignItems:"center"}}>
+        <select value={mes} onChange={function(e){setMes(e.target.value);}} style={{padding:"5px 9px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontSize:11.5}}>
+          <option value="todos">📅 Todos los meses</option>{meses.map(function(m){return <option key={m} value={m}>{m}</option>;})}
+        </select>
+        {LOCALES.map(function(l){return <button key={l.id} onClick={function(){setLoc(loc===l.id?"all":l.id);}} style={chip(loc===l.id,l.color)}>{l.emoji} {l.nombre}</button>;})}
+      </div>
+      <div style={{fontSize:12,color:"#D4A017",fontWeight:700,marginBottom:6}}>{vis.length} gasto{vis.length===1?"":"s"} · {fmt(total)}</div>
+      {vis.length===0&&<div style={{textAlign:"center",padding:"26px 0",color:"#6E6E6E",fontSize:12.5}}>Todavía no hay gastos cargados desde caja menor{mes==="todos"?"":" en "+mes}.</div>}
+      {vis.map(function(g){
+        var l=getLocal(g.local)||{}, mot=/Motivo:\s*(.*)$/.exec(g.detalle||"");
+        return(
+          <div key={g.id} style={{display:"flex",alignItems:"center",gap:10,background:"#0F0F0F",border:"1px solid #1A1A1A",borderRadius:10,padding:"9px 12px",marginBottom:6,flexWrap:"wrap"}}>
+            <div style={{flex:1,minWidth:170}}>
+              <div style={{fontSize:13,fontWeight:700,color:"#F0EDE8"}}>{g.concepto}</div>
+              <div style={{fontSize:11,color:"#8C8C8C",marginTop:2}}>{fmtDate(g.fecha)} · <span style={{color:l.color||"#8C8C8C"}}>{l.emoji} {l.nombre}</span> · {g.area||g.categoria||"Otros"}{mot&&mot[1]?" · "+mot[1]:""}</div>
+            </div>
+            <div style={{fontSize:13.5,fontWeight:800}}>{fmt(g.monto)}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PanelEgresos(p){
   var gastos=p.gastos||[], onSave=p.onSave, onDelete=p.onDelete, usuario=p.usuario;
   var conceptosCustom=p.conceptosCustom||[], onSaveConcepto=p.onSaveConcepto, onDeleteConcepto=p.onDeleteConcepto;
@@ -11882,6 +11922,8 @@ function PanelEgresos(p){
             </button>
           );
         })}
+        {(function(){var n=gastos.filter(function(g){return String(g.id||"").indexOf("egcaja_")===0;}).length, on=areaActiva==="__cajamenor";
+          return <button onClick={function(){setAreaActiva("__cajamenor");}} style={{padding:"7px 14px",borderRadius:20,border:"2px solid "+(on?"#4CB6DC":"#1E1E1E"),background:on?"#4CB6DC22":"#111",color:on?"#4CB6DC":"#8C8C8C",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"'Inter',sans-serif"}}>💵 Caja menor{n?" ("+n+")":""}</button>;})()}
         <button onClick={function(){setShowNuevaArea(true);}} style={{padding:"7px 12px",borderRadius:20,border:"1px dashed #333",background:"none",color:"#7E7E7E",fontSize:11,cursor:"pointer"}}>+ Nueva área</button>
         <button onClick={function(){setVistaGrid(true);}} style={{marginLeft:"auto",padding:"7px 14px",borderRadius:20,border:"1px solid #D4A01744",background:"#D4A01711",color:"#D4A017",fontSize:11,cursor:"pointer",fontWeight:700}}>📊 Vista mensual</button>
       </div>
@@ -11901,7 +11943,9 @@ function PanelEgresos(p){
       )}
 
       {/* Contenido */}
-      {areaActiva==="Sueldos"?(
+      {areaActiva==="__cajamenor"?(
+        <PanelEgresosCajaMenor gastos={gastos}/>
+      ):areaActiva==="Sueldos"?(
         <PanelEgresosSueldos
           planillaSueldos={p.planillaSueldos||[]}
           sueldos={p.sueldos||[]}

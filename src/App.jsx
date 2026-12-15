@@ -20401,6 +20401,8 @@ var SALDOS_CRUZADOS_DESDE="2026-10";
 var IMP_EXTRA=[];
 // Plata pasada entre efectivo y electrónico (lista plana; la carga App en cada render). Cada una lleva sus impuestos: ic (crédito), idb (débito), iibb.
 var CAMBIOS_DISP=[];
+// Ajustes manuales de la Caja Mayor de cada local, cargados por administración: {"l1_2026-12":[{id,local,fecha,monto (con signo),motivo,usuario}]}.
+var AJUSTES_CM={};
 function impuestosDeCambios(lid, mes){
   var out={credito:0,debito:0,iibb:0};
   CAMBIOS_DISP.forEach(function(c){
@@ -24007,6 +24009,7 @@ function PanelResultados(p){
   var [vistaComparativa,setVistaComparativa]=useState(false);
   var [traspLocal,setTraspLocal]=useState({});
   var [formTr,setFormTr]=useState(null); // transferencia propia que se está escribiendo: {local,desde,hasta,monto,fecha,detalle}
+  var [formAjuste,setFormAjuste]=useState(null); // ajuste manual de Caja mayor: {local,modo,fecha,monto,motivo}
   var [formCambio,setFormCambio]=useState(null); // cambio efectivo ↔ electrónico que se está escribiendo: {local,sentido,fecha,monto,nota}
   var [formImp,setFormImp]=useState(null); // impuesto cargado a mano que se está escribiendo: {local,tipo,fecha,monto,detalle}
   var [vistaLocal,setVistaLocal]=useState(null); // null | "l1" | "l2" | "l3"
@@ -24542,7 +24545,8 @@ function PanelResultados(p){
       if(c.cuenta==="mp")a.mp+=neto; else a.banco+=neto;
       return a;
     },{efectivo:0,electronico:0,banco:0,mp:0});
-    var dispEfectivo=retirosCajaMenor-retiros-gastoEfectivo+(traspaso?traspaso.efectivo:0)+aporteEfectivo+scz.efectivo+cambioDisp.efectivo;
+    var ajusteCM=(AJUSTES_CM[lid+"_"+mesFiltro]||[]).reduce(function(a,x){return a+(parseFloat(x.monto)||0);},0);   // correcciones manuales de administración
+    var dispEfectivo=retirosCajaMenor-retiros-gastoEfectivo+(traspaso?traspaso.efectivo:0)+aporteEfectivo+scz.efectivo+cambioDisp.efectivo+ajusteCM;
     var dispTransferencia=ingrTransferencia-iibbTransferencia-comTransferencia-icTransferencia-idTransferencia-gastoTransferencia+(traspaso?traspaso.transferencia:0)+aporteTransferencia+scz.transferencia+(eg.transfP?eg.transfP.mov.transferencia:0)+cambioDisp.banco;
     // Cobrado con tarjeta el mes pasado que se acredita este mes, cargado con su fecha: cuenta en el total desde ya,
     // pero entra a lo disponible recién el día (y la hora) en que se acredita, como cualquier otro débito o crédito.
@@ -24679,7 +24683,7 @@ function PanelResultados(p){
     var resultado=ventasCorregidas-totalGastos;
     // Lo que movieron las transferencias entre cuentas propias (entra/sale del electrónico) y el IIBB que pagó la cuenta que recibe.
     var transfNeto=eg.transfP?(eg.transfP.mov.transferencia+eg.transfP.mov.mp):0, transfIibb=eg.transfP?eg.transfP.iibb:0;
-    return{sczTransf:scz.transferencia||0,heredTotal,transfNeto,transfIibb,cambioDisp,porCatDeuda,debitoPendientePorFecha,debitoPendienteNeto:pendienteNeto,factorDebitoPend:1,arrastrePendienteBruto:arrastreBruto,arrastrePendienteNeto:arrastreNeto,arrastrePendientePorFecha,arrastreMesLista,heredItems,creditoPendiente,creditoPendienteNeto,retirosCajaMenor,ventas,ventasCorregidas,ventasPorMedio,totalGastos,porCat,resultado,diasCierre:cl.length,cantGastos:gl.length,retiros,retirosModMonto,retirosTotales,aportesModMonto,aportesModLocal,movSocios,resultadoDespuesSocios:resultado+movSocios,aporteEfectivo,aporteElectronico,egresos,traspaso,corrMonto,corrNota:corr.nota||"",corrDetalle:corr,dispEfectivo,dispElectronico,iibbTransferencia,iibbDebito,iibbCredito,iibbOtros,iibbElectronico,iibbManual:eg.iibbManual,iibbEgreso:eg.iibbEgreso,tasaIIBB:tasaIIBB,comisionElectronico:comisionElectronico,impCreditoElectronico:impCreditoElectronico,impDebitoElectronico:impDebitoElectronico,idTransferencia:idTransferencia,idDebito:idDebito,idCredito:idCredito,idOtros:idOtros,idMp:idMp,impDebEgreso:eg.impDebEgreso,icTransferencia:icTransferencia,icDebito:icDebito,icCredito:icCredito,icOtros:icOtros,icMp:icMp,impCredManual:eg.impCredManual,impCredEgreso:eg.impCredEgreso,ventaMp:ventaMp,ingrMp:ingrMp,comMp:comMp,iibbMp:iibbMp,gastoMp:gastoMp,dispMp:dispMp,comisionManual:eg.comisionManual,comisionEgreso:eg.comisionEgreso,comTransferencia:comTransferencia,comDebito:comDebito,comCredito:comCredito,comOtros:comOtros,ventaEfectivo,ventaElectronico,gastoEfectivo,gastoElectronico,dispTransferencia,dispDebito,dispCredito,dispOtros,ventaTransferencia,ventaDebito,ventaCredito,ventaOtros,gastoTransferencia,gastoDebito,gastoCredito,gastoOtros,corrEfectivo,corrTransferencia,corrDebito,corrCredito,corrOtros,ingrEfectivo,ingrTransferencia,ingrDebito,ingrCredito,ingrOtros,debitoAcreditadoHoy,debitoPendiente:pendienteBruto,debitoPendienteSoloDebito:debitoPendiente,proximaAcreditacionDebito,dispDebitoHoy,dispCreditoHoy,dispElectronicoHoy,detGastos,detIngresos};
+    return{ajusteCM,sczTransf:scz.transferencia||0,heredTotal,transfNeto,transfIibb,cambioDisp,porCatDeuda,debitoPendientePorFecha,debitoPendienteNeto:pendienteNeto,factorDebitoPend:1,arrastrePendienteBruto:arrastreBruto,arrastrePendienteNeto:arrastreNeto,arrastrePendientePorFecha,arrastreMesLista,heredItems,creditoPendiente,creditoPendienteNeto,retirosCajaMenor,ventas,ventasCorregidas,ventasPorMedio,totalGastos,porCat,resultado,diasCierre:cl.length,cantGastos:gl.length,retiros,retirosModMonto,retirosTotales,aportesModMonto,aportesModLocal,movSocios,resultadoDespuesSocios:resultado+movSocios,aporteEfectivo,aporteElectronico,egresos,traspaso,corrMonto,corrNota:corr.nota||"",corrDetalle:corr,dispEfectivo,dispElectronico,iibbTransferencia,iibbDebito,iibbCredito,iibbOtros,iibbElectronico,iibbManual:eg.iibbManual,iibbEgreso:eg.iibbEgreso,tasaIIBB:tasaIIBB,comisionElectronico:comisionElectronico,impCreditoElectronico:impCreditoElectronico,impDebitoElectronico:impDebitoElectronico,idTransferencia:idTransferencia,idDebito:idDebito,idCredito:idCredito,idOtros:idOtros,idMp:idMp,impDebEgreso:eg.impDebEgreso,icTransferencia:icTransferencia,icDebito:icDebito,icCredito:icCredito,icOtros:icOtros,icMp:icMp,impCredManual:eg.impCredManual,impCredEgreso:eg.impCredEgreso,ventaMp:ventaMp,ingrMp:ingrMp,comMp:comMp,iibbMp:iibbMp,gastoMp:gastoMp,dispMp:dispMp,comisionManual:eg.comisionManual,comisionEgreso:eg.comisionEgreso,comTransferencia:comTransferencia,comDebito:comDebito,comCredito:comCredito,comOtros:comOtros,ventaEfectivo,ventaElectronico,gastoEfectivo,gastoElectronico,dispTransferencia,dispDebito,dispCredito,dispOtros,ventaTransferencia,ventaDebito,ventaCredito,ventaOtros,gastoTransferencia,gastoDebito,gastoCredito,gastoOtros,corrEfectivo,corrTransferencia,corrDebito,corrCredito,corrOtros,ingrEfectivo,ingrTransferencia,ingrDebito,ingrCredito,ingrOtros,debitoAcreditadoHoy,debitoPendiente:pendienteBruto,debitoPendienteSoloDebito:debitoPendiente,proximaAcreditacionDebito,dispDebitoHoy,dispCreditoHoy,dispElectronicoHoy,detGastos,detIngresos};
   }
 
   var datos=localesFiltro.reduce(function(acc,l){acc[l.id]=calcLocal(l.id);return acc;},{});
@@ -25297,7 +25301,7 @@ function PanelResultados(p){
                 <div style={{fontSize:9,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>🏦 Caja mayor estimada</div>
                 
                 {/* Efectivo */}
-                {(d.dispEfectivo!==0||d.ingrEfectivo!==0||d.gastoEfectivo!==0||d.traspaso?.efectivo||d.retirosCajaMenor!==0)&&(
+                {(d.dispEfectivo!==0||d.ingrEfectivo!==0||d.gastoEfectivo!==0||d.traspaso?.efectivo||d.retirosCajaMenor!==0||(d.ajusteCM||0)!==0)&&(
                   <div style={{background:"#0A0A0A",borderRadius:8,padding:"10px 12px",marginBottom:6,cursor:"pointer"}} onClick={function(){var k=l.id+"_efectivo";setDetalleAbierto(detalleAbierto===k?null:k);}}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}>
                       <span style={{fontSize:10,color:"#8C8C8C",fontWeight:700}}>💵 Efectivo {detalleAbierto===l.id+"_efectivo"?"▾":"▸"}</span>
@@ -25306,6 +25310,7 @@ function PanelResultados(p){
                     {(d.retirosCajaMenor||0)!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#7E7E7E",marginBottom:2}}><span>{d.retirosCajaMenor<0?"↩️ Pasado a caja menor":"💼 Retirado de caja menor"}</span><span style={{color:d.retirosCajaMenor<0?"#C1440E":"#3A7D44"}}>{d.retirosCajaMenor<0?"−":"+"}{fmt(Math.abs(d.retirosCajaMenor))}</span></div>}
                     {d.gastoEfectivo!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#7E7E7E",marginBottom:2}}><span>Gastos</span><span style={{color:"#C1440E"}}>−{fmt(d.gastoEfectivo)}</span></div>}
                     {(d.traspaso?.efectivo||0)!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#D4A017",marginBottom:2}}><span>Traspaso</span><span>+{fmt(d.traspaso.efectivo)}</span></div>}
+                    {(d.ajusteCM||0)!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#C9A227",marginBottom:2}}><span>✏️ Ajuste manual de Caja mayor</span><span>{d.ajusteCM>0?"+":"−"}{fmt(Math.abs(d.ajusteCM))}</span></div>}
                     {d.cambioDisp&&d.cambioDisp.efectivo!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#1A8A7B",marginBottom:2}}><span>🔄 Pasado {d.cambioDisp.efectivo>0?"desde":"a"} electrónico</span><span>{d.cambioDisp.efectivo>0?"+":"−"}{fmt(Math.abs(d.cambioDisp.efectivo))}</span></div>}
                     <div style={{marginTop:4,paddingTop:5,borderTop:"1px solid #1A1A1A"}}>
                       <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#8C8C8C",marginBottom:2}}><span>🧾 Sigue en el cajón (caja menor) · no incluido</span><span style={{color:(d.efectivoCajon||0)<0?"#C1440E":"#C8C8C8"}}>{fmt(d.efectivoCajon||0)}</span></div>
@@ -25526,6 +25531,57 @@ function PanelResultados(p){
                   );
                 })}
               </div>
+
+              {/* Ajuste manual de la Caja mayor del local (administración) */}
+              {p.onSaveAjusteCM&&(
+                <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #1A1A1A"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4,gap:8}}>
+                    <div style={{fontSize:9,color:"#C9A227",textTransform:"uppercase",letterSpacing:1}}>✏️ Editar Caja mayor</div>
+                    {!(formAjuste&&formAjuste.local===l.id)&&<button onClick={function(){setFormAjuste({local:l.id,modo:"dejar",fecha:(mesFiltro===mesCurrent?new Date().toISOString().split("T")[0]:mesFiltro+"-01"),monto:"",motivo:""});}} style={{padding:"4px 10px",borderRadius:7,border:"1px solid #C9A22788",background:"#C9A22722",color:"#C9A227",fontSize:11,fontWeight:700,cursor:"pointer"}}>✏️ Ajustar</button>}
+                  </div>
+                  <div style={{fontSize:9.5,color:"#7E7E7E",lineHeight:1.4,marginBottom:6}}>Para corregir lo que figura en efectivo (Caja mayor) cuando no coincide con la plata real: dejarla en un monto, sumar o restar. Queda registrado con el motivo y se puede borrar.</div>
+                  {formAjuste&&formAjuste.local===l.id&&(function(){
+                    var act=d.dispEfectivo||0, m=parseFloat(formAjuste.monto), hayM=!isNaN(m);
+                    var delta=!hayM?0:formAjuste.modo==="dejar"?m-act:formAjuste.modo==="sumar"?Math.abs(m):-Math.abs(m);
+                    return(
+                      <div style={{background:"#14110A",border:"1px solid #C9A22755",borderRadius:9,padding:"10px",marginBottom:8}}>
+                        <select value={formAjuste.modo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,modo:v};});}} style={{...INP,marginBottom:6}}>
+                          <option value="dejar">🎯 Dejar la Caja mayor en un monto</option>
+                          <option value="sumar">➕ Sumar plata a la Caja mayor</option>
+                          <option value="restar">➖ Restar plata de la Caja mayor</option>
+                        </select>
+                        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:6}}>
+                          <input type="date" value={formAjuste.fecha} min={mesFiltro+"-01"} max={mesFiltro+"-31"} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,fecha:v};});}} style={INP}/>
+                          <input type="text" inputMode="decimal" autoComplete="off" placeholder={formAjuste.modo==="dejar"?"Debe quedar en $":"Monto $"} value={formAjuste.monto} onChange={function(e){var v=e.target.value.replace(/[^0-9.,\-]/g,"").replace(",",".");setFormAjuste(function(f){return {...f,monto:v};});}} style={INP}/>
+                        </div>
+                        <input placeholder="Motivo (obligatorio)" value={formAjuste.motivo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,motivo:v};});}} style={{...INP,marginBottom:6}}/>
+                        <div style={{fontSize:11,color:"#B8B8B8",marginBottom:6}}>Hoy figura <b>{fmt(act)}</b>{hayM&&delta!==0?<span> · queda en <b style={{color:"#C9A227"}}>{fmt(act+delta)}</b> ({delta>0?"+":"−"}{fmt(Math.abs(delta))})</span>:null}</div>
+                        <div style={{display:"flex",gap:6}}>
+                          <button onClick={function(){
+                            if(!hayM){alert("Poné el monto.");return;}
+                            if(!String(formAjuste.motivo||"").trim()){alert("Escribí el motivo del ajuste.");return;}
+                            if(!formAjuste.fecha||String(formAjuste.fecha).slice(0,7)!==mesFiltro){alert("La fecha tiene que ser de "+mesFiltro+" (el mes que estás mirando).");return;}
+                            if(Math.round(delta)===0){alert("Con ese monto no hay nada que ajustar: ya figura igual.");return;}
+                            if(!window.confirm("Caja mayor de "+l.nombre+": "+fmt(act)+" → "+fmt(act+delta)+" ("+(delta>0?"+":"−")+fmt(Math.abs(delta))+").\n\n¿Guardo el ajuste?"))return;
+                            p.onSaveAjusteCM({id:"ajcm_"+Date.now(),local:l.id,fecha:formAjuste.fecha,monto:Math.round(delta*100)/100,motivo:String(formAjuste.motivo).trim(),usuario:p.usuario||""});
+                            setFormAjuste(null);
+                          }} style={{flex:2,padding:"8px",borderRadius:7,border:"none",background:"#C9A227",color:"#1A1405",fontFamily:"'Inter',sans-serif",fontSize:12,fontWeight:800,cursor:"pointer"}}>Guardar ajuste</button>
+                          <button onClick={function(){setFormAjuste(null);}} style={{flex:1,padding:"8px",borderRadius:7,border:"1px solid #333",background:"none",color:"#8C8C8C",fontSize:12,cursor:"pointer"}}>Cancelar</button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {(AJUSTES_CM[l.id+"_"+mesFiltro]||[]).slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));}).map(function(x){
+                    var v=parseFloat(x.monto)||0;
+                    return(
+                      <div key={x.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,fontSize:11,color:"#B8B8B8",padding:"3px 0",borderTop:"1px solid #141414"}}>
+                        <span style={{minWidth:0}}>{new Date(x.fecha+"T00:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · ✏️ {x.motivo}{x.usuario?" · "+x.usuario:""}</span>
+                        <span style={{display:"flex",gap:8,alignItems:"center",whiteSpace:"nowrap"}}><b style={{color:v>0?"#3A7D44":"#C1440E"}}>{v>0?"+":"−"}{fmt(Math.abs(v))}</b>{p.onDeleteAjusteCM&&<button onClick={function(){if(window.confirm("¿Borrar este ajuste de "+fmt(Math.abs(v))+"? La Caja mayor vuelve a como estaba."))p.onDeleteAjusteCM(x.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:12}}>✕</button>}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Impuesto al débito / crédito por afuera del cálculo automático */}
               <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #1A1A1A"}}>
@@ -31759,6 +31815,12 @@ export default function App() {
     if(x.ambito!=="cambio_disp")return;
     try{ var dc=JSON.parse(x.texto||"{}"); if(dc.local&&dc.fecha&&(parseFloat(dc.monto)||0)>0){ var kc=dc.local+"_"+String(dc.fecha).slice(0,7); (cambiosDisp[kc]=cambiosDisp[kc]||[]).push({...dc,id:x.id}); } }catch(e){}
   });
+  var ajustesCM={};
+  pautas.forEach(function(x){
+    if(x.ambito!=="ajuste_caja_mayor")return;
+    try{ var da=JSON.parse(x.texto||"{}"); if(da.local&&da.fecha&&(parseFloat(da.monto)||0)!==0){ var ka=da.local+"_"+String(da.fecha).slice(0,7); (ajustesCM[ka]=ajustesCM[ka]||[]).push({...da,id:x.id}); } }catch(e){}
+  });
+  AJUSTES_CM=ajustesCM;
   CAMBIOS_DISP=Object.keys(cambiosDisp).reduce(function(a,k){return a.concat(cambiosDisp[k]);},[]);
   var turnosDia={};
   pautas.forEach(function(x){
@@ -33548,7 +33610,7 @@ export default function App() {
           )}
 
           {esSofia&&modulo==="admin"&&vista==="resultados"&&(
-            <PanelResultados traspPend={traspPend} cambiosDisp={cambiosDisp} onSaveTraspPend={function(lid,mes,items){guardarOfPauta("traspaso_pend",{id:"trpend_"+lid+"_"+mes,local:lid,mes:mes,items:items});}} onSaveCambioDisp={function(c){guardarOfPauta("cambio_disp",c);}} onDeleteCambioDisp={function(id){borrarPauta(id);}} deportes={deportes} extrasDep={extrasDeConcesion()} cajaInicial={cajaInicial} gastos={gastos} cierres={cierres} corrResultados={corrResultados} traspasos={traspasos}
+            <PanelResultados traspPend={traspPend} cambiosDisp={cambiosDisp} onSaveTraspPend={function(lid,mes,items){guardarOfPauta("traspaso_pend",{id:"trpend_"+lid+"_"+mes,local:lid,mes:mes,items:items});}} onSaveCambioDisp={function(c){guardarOfPauta("cambio_disp",c);}} onSaveAjusteCM={function(a){guardarOfPauta("ajuste_caja_mayor",a);}} onDeleteAjusteCM={function(id){borrarPauta(id);}} onDeleteCambioDisp={function(id){borrarPauta(id);}} deportes={deportes} extrasDep={extrasDeConcesion()} cajaInicial={cajaInicial} gastos={gastos} cierres={cierres} corrResultados={corrResultados} traspasos={traspasos}
               sueldos={sueldos} retiros={retiros} aportes={aportes} adelantos={adelantos}
               transfPropias={transfPropias} onSaveTransfPropia={function(x){guardarOfPauta("transf_propia",x);}} impExtra={impExtra} onSaveImpExtra={function(x){guardarOfPauta("imp_extra",x);}} onDeleteImpExtra={borrarPauta}
               onSaveCorr={function(corr){

@@ -27368,7 +27368,16 @@ function PanelRecibosFC(p){
                 return(
                   <div key={cc[0]} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 80px 110px",gap:6,marginBottom:6,alignItems:"center"}}>
                     <div style={{fontSize:12.5,color:"#D8D8D8"}}>{cc[1]}</div>
-                    <input type="number" step="0.5" value={ex.dias||""} onChange={function(e){setEx("dias",e.target.value);}} placeholder="Días" style={INP}/>
+                    <input type="number" step="0.5" value={ex.dias||""} onChange={function(e){
+                      var v=e.target.value;
+                      // Por jornada: las vacaciones se calculan solas (días × valor de la jornada) mientras el monto esté vacío o sea el calculado antes; se puede cambiar a mano.
+                      if(cc[0]==="vacaciones"&&form.modo==="jornada"&&(parseFloat(form.valor_jornada)||0)>0){
+                        var vj=parseFloat(form.valor_jornada)||0, antes=Math.round((parseFloat(ex.dias)||0)*vj*100)/100, nuevo=Math.round((parseFloat(v)||0)*vj*100)/100;
+                        var autoPrev=!ex.monto||Math.abs((parseFloat(ex.monto)||0)-antes)<0.01;
+                        if(autoPrev){ setForm(function(f){var e2={...(f.extras||{})}; e2.vacaciones={...(e2.vacaciones||{}),dias:v,monto:nuevo>0?String(nuevo):""}; return {...f,extras:e2};}); return; }
+                      }
+                      setEx("dias",v);
+                    }} placeholder="Días" style={INP}/>
                     {cc[2]?<input type="number" step="0.01" value={ex.monto||""} onChange={function(e){setEx("monto",e.target.value);}} placeholder="Monto $" style={INP}/>:<div style={{fontSize:10,color:"#7E7E7E",lineHeight:1.3}}>no suma</div>}
                     <input value={ex.fechas||""} onChange={function(e){setEx("fechas",e.target.value);}} placeholder={cc[0]==="feriados"?"Fecha del feriado (ej: 12/10) — a mano si el fichaje no la tiene":"Fechas (ej: 05/10 y 12/10)"} style={{...INP,gridColumn:"1 / -1"}}/>
                   </div>

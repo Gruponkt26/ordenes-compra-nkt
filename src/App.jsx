@@ -27428,7 +27428,9 @@ function PanelRecibosFC(p){
                 <div style={{display:"flex",justifyContent:"space-between"}}><span>Sueldo por convenio ({n2(c.hc)} h)</span><b>− {$(c.sueldoConv)}</b></div>
                 <div style={{display:"flex",justifyContent:"space-between"}}><span>Fuera de convenio ({n2(c.horasFuera)} h)</span><b style={{color:"#F0EDE8"}}>{$(c.sueldoFuera)}</b></div>
                 </>)}
-                {c.haberes>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span>Feriados</span><b>+ {$(c.haberes)}</b></div>}
+                {c.haberes>0&&RECIBO_CONCEPTOS.filter(function(cc){return cc[2]&&(parseFloat(((form.extras||{})[cc[0]]||{}).monto)||0)>0&&!(esMixtoRecibo(form)&&CONCEPTOS_NO_MIXTO.indexOf(cc[0])!==-1);}).map(function(cc){
+                  return <div key={cc[0]} style={{display:"flex",justifyContent:"space-between"}}><span>{cc[1]}{cc[0]==="vacaciones"&&parseFloat(form.extras.vacaciones.dias)>0?" ("+parseFloat(form.extras.vacaciones.dias)+" días)":""}</span><b>+ {$(parseFloat(form.extras[cc[0]].monto)||0)}</b></div>;
+                })}
                 {c.desc>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span>Descuentos</span><b>− {$(c.desc)}</b></div>}
                 <div style={{display:"flex",justifyContent:"space-between",fontSize:15,borderTop:"1px solid #1E1E1E",marginTop:4,paddingTop:6}}><span style={{color:"#F0EDE8",fontWeight:800}}>{form.modo==="aguinaldo"?"Total a cobrar":"Total a cobrar fuera de convenio"}</span><b style={{color:c.total<0?"#E0714A":"#4CAF50"}}>{$(c.total)}</b></div>
               </div>

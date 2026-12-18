@@ -7715,9 +7715,14 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
   var adelantos=(p&&p.adelantos)||[];
   // A qué sueldo corresponde un adelanto: se guarda en las notas como "[sueldo:AAAA-MM]" (no hace falta tocar la base).
   // Sin esa marca el adelanto se descuenta de la próxima liquidación que se pague, como siempre.
-  function mesSueldoAdel(a){var m=/\[sueldo:(\d{4}-\d{2})\]/.exec(a&&a.notas||"");return m?m[1]:"";}
-  function notasAdel(a){return String(a&&a.notas||"").replace(/\s*\[sueldo:\d{4}-\d{2}\]\s*/g," ").trim();}
-  function etiquetaMes(m){var P=m.split("-");var N=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];return N[parseInt(P[1],10)-1]+" "+P[0];}
+  // Para un aguinaldo la marca lleva "ag_" delante: [sueldo:ag_2026-12] (junio = 1.º aguinaldo, diciembre = 2.º).
+  function mesSueldoAdel(a){var m=/\[sueldo:((?:ag_)?\d{4}-\d{2})\]/.exec(a&&a.notas||"");return m?m[1]:"";}
+  function notasAdel(a){return String(a&&a.notas||"").replace(/\s*\[sueldo:(?:ag_)?\d{4}-\d{2}\]\s*/g," ").trim();}
+  // Según la fecha: de enero a junio es del 1.º aguinaldo (junio), de julio a diciembre del 2.º (diciembre).
+  function aguinaldoSegunFecha(fecha){var P=String(fecha||"").split("-");var y=P[0]||String(new Date().getFullYear());var m=parseInt(P[1],10)||1;return "ag_"+y+"-"+(m<=6?"06":"12");}
+  function clavePeriodoAdel(esAg,mes){return (esAg?"ag_":"")+mes;}
+  function etiquetaMes(m){var ag=m.indexOf("ag_")===0;if(ag){var Q=m.slice(3).split("-");return (Q[1]==="06"?"1.º aguinaldo ":"2.º aguinaldo ")+Q[0];}var P=m.split("-");var N=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];return N[parseInt(P[1],10)-1]+" "+P[0];}
+  function aguinaldosParaAdelanto(){var y=new Date().getFullYear();return ["ag_"+(y-1)+"-12","ag_"+y+"-06","ag_"+y+"-12"].reverse();}
   function mesesParaAdelanto(){var out=[],d=new Date();d.setDate(1);for(var i=-3;i<=1;i++){var x=new Date(d.getFullYear(),d.getMonth()+i,1);out.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"));}return out.reverse();}
   function adelantosDe(empleadoId,mes){return adelantos.filter(function(a){var ms=mesSueldoAdel(a);return a.empleado_id===empleadoId&&!a.aplicado&&(!ms||!mes||ms===mes);});}
   // A qué liquidación se descontó un adelanto ya aplicado
@@ -7768,7 +7773,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
       medio_pago:pagosValidos[0].medio||"",
       pagos:pagosValidos,
       fecha:adelantoForm.fecha,
-      notas:((adelantoForm.mes_sueldo?"[sueldo:"+adelantoForm.mes_sueldo+"] ":"")+(adelantoForm.notas||"")).trim(),
+      notas:((adelantoForm.mes_sueldo?"[sueldo:"+(adelantoForm.mes_sueldo==="ag_auto"?aguinaldoSegunFecha(adelantoForm.fecha):adelantoForm.mes_sueldo)+"] ":"")+(adelantoForm.notas||"")).trim(),
       usuario:(anterior&&anterior.usuario)||usuario||"",
       aplicado:false,
       sueldo_id:null,
@@ -7958,7 +7963,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
     var porLocal={l1:0,l3:0,l2:0}, abonado=0;
     pagosOf.forEach(function(q){abonado+=q.total;Object.keys(q.porLocal).forEach(function(l){porLocal[l]=(porLocal[l]||0)+q.porLocal[l];});});
     if(pagosOf.length===0&&rec)abonado=montoAbonadoSueldo(rec);
-    var adel=adelantos.filter(function(x){return x.empleado_id===pl.empleado_id&&((!x.aplicado&&(!mesSueldoAdel(x)||mesSueldoAdel(x)===mesFiltro))||(rec&&String(x.sueldo_id)===String(rec.id)));})
+    var adel=adelantos.filter(function(x){return x.empleado_id===pl.empleado_id&&((!x.aplicado&&(!mesSueldoAdel(x)||mesSueldoAdel(x)===clavePeriodoAdel(esAg,mesFiltro)))||(rec&&String(x.sueldo_id)===String(rec.id)));})
       .reduce(function(t,x){return t+(parseFloat(x.monto)||0);},0);
     var monto=parseFloat(pl.monto)||0;
     return {rec:rec,pagos:pagosOf,porLocal:porLocal,abonado:abonado,adelantos:adel,monto:monto,falta:Math.max(0,monto-adel-abonado)};
@@ -8041,7 +8046,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
         notas:modalForm.notas||"",fecha:modalForm.fecha_pago,usuario:usuario||"",created_at:new Date().toISOString(),pagos:parte.pagos});
     });
     // Los adelantos pendientes pasan a descontarse de este sueldo (ya figuran en lo que falta).
-    adelantosDe(modalPl.empleado_id,mesFiltro).forEach(function(a){
+    adelantosDe(modalPl.empleado_id,clavePeriodoAdel(!!modalPl._esAguinaldo,mesFiltro)).forEach(function(a){
       if(p&&p.onSaveAdelanto)p.onSaveAdelanto({...a,aplicado:true,sueldo_id:s.id});
     });
     setShowModal(false);
@@ -8086,7 +8091,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
       monto:T,forma_pago:pagosValidos[0].medio||"",facturado:false,facturacion:"",categoria:"Sueldos",area:"Sueldos",
       notas:modalForm.notas||"",fecha:modalForm.fecha_pago,usuario:usuario||"",created_at:new Date().toISOString(),pagos:pagosValidos});
     // Los adelantos pendientes pasan a descontarse de este sueldo (ya figuran en lo que falta).
-    adelantosDe(modalPl.empleado_id,mesFiltro).forEach(function(a){
+    adelantosDe(modalPl.empleado_id,clavePeriodoAdel(!!modalPl._esAguinaldo,mesFiltro)).forEach(function(a){
       if(p&&p.onSaveAdelanto)p.onSaveAdelanto({...a,aplicado:true,sueldo_id:s.id});
     });
     setShowModal(false);
@@ -8168,6 +8173,8 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
                   <select value={adelantoForm.mes_sueldo||""} onChange={function(e){setAdelantoForm(function(f){return{...f,mes_sueldo:e.target.value};});}} style={INP}>
                     <option value="">La próxima liquidación que se pague</option>
                     {mesesParaAdelanto().map(function(m){return <option key={m} value={m}>Sueldo de {etiquetaMes(m)}</option>;})}
+                    <option value="ag_auto">🎁 Aguinaldo (según la fecha: {etiquetaMes(aguinaldoSegunFecha(adelantoForm.fecha))})</option>
+                    {aguinaldosParaAdelanto().map(function(m){return <option key={m} value={m}>🎁 {etiquetaMes(m)}</option>;})}
                   </select>
                 </div>
                 <div style={{marginBottom:10}}>
@@ -8186,7 +8193,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
               <div key={a.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderTop:"1px solid #1A1A1A"}}>
                 <div>
                   <div style={{fontSize:11,color:"#F0EDE8",fontWeight:600}}>{a.empleado_nombre}</div>
-                  <div style={{fontSize:9,color:"#8C8C8C"}}>{fmtFechaCorta(a.fecha)} · {textoMedios(a)}{mesSueldoAdel(a)?" · 📅 sueldo de "+etiquetaMes(mesSueldoAdel(a)):""}{notasAdel(a)?" · "+notasAdel(a):""}</div>
+                  <div style={{fontSize:9,color:"#8C8C8C"}}>{fmtFechaCorta(a.fecha)} · {textoMedios(a)}{mesSueldoAdel(a)?" · 📅 "+(mesSueldoAdel(a).indexOf("ag_")===0?"":"sueldo de ")+etiquetaMes(mesSueldoAdel(a)):""}{notasAdel(a)?" · "+notasAdel(a):""}</div>
                 </div>
                 <div style={{display:"flex",alignItems:"center",gap:8}}>
                   <span style={{fontSize:12,fontWeight:700,color:"#D4A017"}}>{fmt(a.monto)}</span>
@@ -8319,7 +8326,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
             var est=pago?ESTADOS_S.find(function(e){return e[0]===pago.estado;}):null;
             var loc=LOCALES.find(function(l){return l.id===pl.local;});
             // Adelantos pendientes del empleado: se descuentan de esta liquidación
-            var adelFila=adelantosDe(pl.empleado_id,mesFiltro);
+            var adelFila=adelantosDe(pl.empleado_id,clavePeriodoAdel(!!pl._esAguinaldo,mesFiltro));
             var adelFilaTot=sumaAdelantos(adelFila);
             var faltaFila=faltaPagarSueldo(pl.monto,adelFila,pago);
             return(
@@ -9962,7 +9969,7 @@ function adelantosDelPeriodo(adelantos, empleadoId, periodo, sueldos){
       var s=(sueldos||[]).find(function(x){return String(x.id)===String(a.sueldo_id);});
       if(s)return s.periodo===periodo;
     }
-    var m=/\[sueldo:(\d{4}-\d{2})\]/.exec(a.notas||"");
+    var m=/\[sueldo:((?:ag_)?\d{4}-\d{2})\]/.exec(a.notas||"");
     return (m?m[1]:(a.fecha||"").substring(0,7))===periodo;
   });
 }

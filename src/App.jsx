@@ -27370,9 +27370,9 @@ function PanelRecibosFC(p){
                     <div style={{fontSize:12.5,color:"#D8D8D8"}}>{cc[1]}</div>
                     <input type="number" step="0.5" value={ex.dias||""} onChange={function(e){
                       var v=e.target.value;
-                      // Por jornada: las vacaciones se calculan solas (días × valor de la jornada) mientras el monto esté vacío o sea el calculado antes; se puede cambiar a mano.
+                      // Por jornada: las vacaciones se calculan solas como manda la ley: cada día vale sueldo ÷ 25 en vez de ÷ 30, o sea jornada × 30 ÷ 25 (días × valor de la jornada × 1,2) mientras el monto esté vacío o sea el calculado antes; se puede cambiar a mano.
                       if(cc[0]==="vacaciones"&&form.modo==="jornada"&&(parseFloat(form.valor_jornada)||0)>0){
-                        var vj=parseFloat(form.valor_jornada)||0, antes=Math.round((parseFloat(ex.dias)||0)*vj*100)/100, nuevo=Math.round((parseFloat(v)||0)*vj*100)/100;
+                        var vj=(parseFloat(form.valor_jornada)||0)*30/25, antes=Math.round((parseFloat(ex.dias)||0)*vj*100)/100, nuevo=Math.round((parseFloat(v)||0)*vj*100)/100;
                         var autoPrev=!ex.monto||Math.abs((parseFloat(ex.monto)||0)-antes)<0.01;
                         if(autoPrev){ setForm(function(f){var e2={...(f.extras||{})}; e2.vacaciones={...(e2.vacaciones||{}),dias:v,monto:nuevo>0?String(nuevo):""}; return {...f,extras:e2};}); return; }
                       }
@@ -27383,6 +27383,10 @@ function PanelRecibosFC(p){
                   </div>
                 );
               })}
+              {form.modo==="jornada"&&(parseFloat(((form.extras||{}).vacaciones||{}).dias)||0)>0&&(parseFloat(form.valor_jornada)||0)>0&&(function(){
+                var d=parseFloat(form.extras.vacaciones.dias)||0, vj=parseFloat(form.valor_jornada)||0, porDia=Math.round(vj*30/25*100)/100;
+                return <div style={{fontSize:11,color:"#4CAF50",marginTop:4,marginBottom:6,lineHeight:1.5}}>🏖️ Cada día de vacaciones se paga a {$(porDia)} (jornada {$(vj)} × 30 ÷ 25). Plus por vacaciones sobre el día normal: <b>{$(Math.round(d*(porDia-vj)*100)/100)}</b>. Los días trabajados van aparte: no cuentes los de vacaciones.</div>;
+              })()}
               <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:2,lineHeight:1.5}}>El monto de feriados se suma al total a cobrar. El aguinaldo tiene su propio recibo. Las ausencias justificadas ya están incluidas en las horas totales trabajadas, y las injustificadas no se pagan: solo se anotan los días. El recibo muestra siempre todos estos renglones: los que no cargues salen con un guion.</div>
               {(function(){
                 if(!form.empleado_id||esMixtoRecibo(form))return null;

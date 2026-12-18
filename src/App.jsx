@@ -8375,8 +8375,8 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
               return(
                 <div>
                   <div style={caja}>
-                    <div style={{fontSize:9,color:"#4CAF50",textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>Sueldo de {loc.nombre}</div>
-                    <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:3}}><span style={{color:"#8C8C8C"}}>Sueldo</span><span style={{color:"#F0EDE8",fontWeight:700}}>{fmt(res.monto)}</span></div>
+                    <div style={{fontSize:9,color:"#4CAF50",textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>{modalPl._esAguinaldo?"🎁 Aguinaldo":"Sueldo"} de {loc.nombre}</div>
+                    <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:3}}><span style={{color:"#8C8C8C"}}>{modalPl._esAguinaldo?"Aguinaldo":"Sueldo"}</span><span style={{color:"#F0EDE8",fontWeight:700}}>{fmt(res.monto)}</span></div>
                     {res.adelantos>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:3}}><span style={{color:"#8C8C8C"}}>Adelantos ya dados</span><span style={{color:"#D4A017"}}>−{fmt(res.adelantos)}</span></div>}
                     <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:3}}><span style={{color:"#8C8C8C"}}>Pagado hasta ahora</span><span style={{color:"#3A7D44",fontWeight:700}}>{fmt(res.abonado)}</span></div>
                     <div style={{display:"flex",justifyContent:"space-between",fontSize:13,paddingTop:5,borderTop:"1px solid #12202B"}}><span style={{color:"#F0EDE8",fontWeight:700}}>Falta pagar</span><span style={{color:res.falta>0.5?"#E07B00":"#3A7D44",fontWeight:800}}>{res.falta>0.5?fmt(res.falta):"nada ✓"}</span></div>

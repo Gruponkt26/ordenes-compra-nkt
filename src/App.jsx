@@ -7705,6 +7705,30 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
   var [showModal,setShowModal]=useState(false);
   var [modalPl,setModalPl]=useState(null);
   var [modalForm,setModalForm]=useState({estado:"pagado",monto_parcial:"",pagos:[{medio:"",monto:""}],notas:"",fecha_pago:hoy});
+  var [planPl,setPlanPl]=useState(null);   // aguinaldo cuyo plan de cuotas se está armando
+  var [planForm,setPlanForm]=useState({n:"2",fecha1:hoy,filas:[]});
+  function idPlanAg(pl){return "agcuotas_"+pl.empleado_id+"_"+mesFiltro;}
+  function cuotasAgDe(pl){var pn=PLANES_AG[idPlanAg(pl)];return pn&&Array.isArray(pn.cuotas)?pn.cuotas:[];}
+  function baseCuotasAg(pl){return Math.max(0,(parseFloat(pl.monto)||0)-sumaAdelantos(adelantosDe(pl.empleado_id,clavePeriodoAdel(true,mesFiltro))));}
+  function sumarMesesFecha(f,k){var P=String(f||hoy).split("-");var y=parseInt(P[0],10),m=parseInt(P[1],10)-1+k,d=parseInt(P[2],10)||1;y+=Math.floor(m/12);m=((m%12)+12)%12;var ult=new Date(y,m+1,0).getDate();return y+"-"+String(m+1).padStart(2,"0")+"-"+String(Math.min(d,ult)).padStart(2,"0");}
+  function armarFilasCuotas(pl,n,fecha1){
+    n=Math.max(1,Math.min(12,parseInt(n,10)||1));var base=baseCuotasAg(pl),cada=Math.floor(base/n),out=[];
+    for(var i=0;i<n;i++)out.push({fecha:sumarMesesFecha(fecha1,i),monto:String(i===n-1?Math.round(base-cada*(n-1)):cada)});
+    return out;
+  }
+  function abrirPlanAg(pl){
+    var ex=cuotasAgDe(pl);
+    setPlanPl(pl);
+    if(ex.length>0)setPlanForm({n:String(ex.length),fecha1:ex[0].fecha,filas:ex.map(function(c){return{fecha:c.fecha,monto:String(c.monto)};})});
+    else setPlanForm({n:"2",fecha1:hoy,filas:armarFilasCuotas(pl,2,hoy)});
+  }
+  function guardarPlanAg(){
+    var cu=planForm.filas.map(function(c){return{fecha:c.fecha,monto:parseFloat(c.monto)||0};}).filter(function(c){return c.fecha&&c.monto>0;});
+    if(cu.length===0){alert("Cargá al menos una cuota con fecha y monto.");return;}
+    GUARDAR_PLAN_AG(idPlanAg(planPl),cu);setPlanPl(null);
+  }
+  // Estado de cada cuota según lo ya abonado: se van cubriendo en orden.
+  function estadoCuotasAg(pl,abonado){var acum=0;return cuotasAgDe(pl).map(function(c){acum+=c.monto;return{fecha:c.fecha,monto:c.monto,pagada:abonado>=acum-0.5,parcial:abonado>acum-c.monto+0.5&&abonado<acum-0.5,acum:acum};});}
   var [showAdelantos,setShowAdelantos]=useState(false);
   var [verAplicados,setVerAplicados]=useState(false);
   var [showAdelantoForm,setShowAdelantoForm]=useState(false);
@@ -8350,13 +8374,43 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
                     {est?<div style={{fontSize:10,color:est[2]}}>{est[1]}</div>:<div style={{fontSize:10,color:"#D4A017"}}>⏳ Pendiente</div>}
                     {pago&&pago.estado==="parcial"&&<div style={{fontSize:9,color:"#E07B00"}}>Abonado: {fmt(pago.monto_parcial)}</div>}
                     {pago&&textoMedios(pago)&&<div style={{fontSize:9,color:"#8C8C8C",maxWidth:190}}>{textoMedios(pago)}</div>}
+                    {pl._esAguinaldo&&cuotasAgDe(pl).length>0&&<div style={{marginTop:3,maxWidth:200,marginLeft:"auto"}}>{estadoCuotasAg(pl,pago?(pago.estado==="pagado"?parseFloat(pago.monto)||0:parseFloat(pago.monto_parcial)||0):0).map(function(c,i){return <div key={i} style={{fontSize:9,color:c.pagada?"#3A7D44":(c.fecha<hoy?"#E05A4F":"#D4A017")}}>{c.pagada?"✅":c.parcial?"🔸":c.fecha<hoy?"⚠️":"⏳"} Cuota {i+1} · {fmtFechaCorta(c.fecha)} · {fmt(c.monto)}</div>;})}</div>}
                     {(adelFilaTot>0||(pago&&pago.estado==="parcial"))&&faltaFila>0&&<div style={{fontSize:9,color:"#D4A017",marginTop:2}}>{adelFilaTot>0?"⏳ Adelantos "+fmt(adelFilaTot)+" · ":""}<span style={{color:"#3A7D44",fontWeight:700}}>falta {fmt(faltaFila)}</span></div>}
                   </div>
+                  {pl._esAguinaldo&&pl.local!=="l4"&&(!pago||pago.estado!=="pagado")&&<button onClick={function(){abrirPlanAg(pl);}} title="Armar o editar las cuotas del aguinaldo" style={{padding:"6px 8px",borderRadius:7,border:"1px solid #8B2FC944",background:"#111",color:"#8B2FC9",fontSize:11,cursor:"pointer"}}>📅 {cuotasAgDe(pl).length>0?"Cuotas":"Cuotas"}</button>}
                   <button onClick={function(){abrirModal(pl);}} style={{padding:"6px 12px",borderRadius:7,border:"1px solid #2A2A2A",background:"#111",color:"#888",fontSize:11,cursor:"pointer"}}>{pago?"✏️":"💳 Pagar"}</button>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Modal plan de cuotas del aguinaldo */}
+      {planPl&&(
+        <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"#000000CC",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+          <div style={{background:"#111",borderRadius:14,padding:20,width:"100%",maxWidth:380,border:"1px solid #8B2FC944",maxHeight:"92vh",overflowY:"auto"}}>
+            <div style={{fontSize:13,fontWeight:700,color:"#8B2FC9",marginBottom:2}}>🎁 Cuotas del aguinaldo · {planPl.empleado_nombre}</div>
+            <div style={{fontSize:11,color:"#8C8C8C",marginBottom:10}}>A pagar en cuotas: {fmt(baseCuotasAg(planPl))} (aguinaldo {fmt(planPl.monto)} menos adelantos). Cada pago que cargues va cubriendo las cuotas en orden.</div>
+            <div style={{display:"flex",gap:8,marginBottom:8}}>
+              <div style={{flex:1}}><label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4}}>Cuotas</label>
+                <input type="number" min="1" max="12" value={planForm.n} onChange={function(e){var v=e.target.value;setPlanForm(function(f){return{...f,n:v,filas:armarFilasCuotas(planPl,v,f.fecha1)};});}} style={INP}/></div>
+              <div style={{flex:2}}><label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4}}>Fecha de la 1.ª (después una por mes)</label>
+                <input type="date" value={planForm.fecha1} onChange={function(e){var v=e.target.value;setPlanForm(function(f){return{...f,fecha1:v,filas:armarFilasCuotas(planPl,f.n,v)};});}} style={INP}/></div>
+            </div>
+            {planForm.filas.map(function(c,i){return(
+              <div key={i} style={{display:"flex",gap:6,alignItems:"center",marginBottom:6}}>
+                <span style={{fontSize:11,color:"#B8B8B8",minWidth:18}}>{i+1}.</span>
+                <input type="date" value={c.fecha} onChange={function(e){var v=e.target.value;setPlanForm(function(f){var n=f.filas.slice();n[i]={...n[i],fecha:v};return{...f,filas:n};});}} style={{...INP,flex:1}}/>
+                <input type="number" value={c.monto} onChange={function(e){var v=e.target.value;setPlanForm(function(f){var n=f.filas.slice();n[i]={...n[i],monto:v};return{...f,filas:n};});}} style={{...INP,flex:1}}/>
+              </div>);})}
+            {(function(){var t=planForm.filas.reduce(function(a,c){return a+(parseFloat(c.monto)||0);},0),b=baseCuotasAg(planPl);return Math.abs(t-b)>0.5?<div style={{fontSize:10,color:"#E07B00",marginBottom:8}}>Las cuotas suman {fmt(t)} y el aguinaldo a pagar es {fmt(b)} ({t>b?"sobran ":"faltan "}{fmt(Math.abs(t-b))}).</div>:<div style={{fontSize:10,color:"#3A7D44",marginBottom:8}}>Las cuotas suman justo el aguinaldo a pagar.</div>;})()}
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={guardarPlanAg} style={{flex:1,padding:"9px",borderRadius:8,border:"none",background:"#8B2FC9",color:"#fff",fontWeight:700,cursor:"pointer"}}>💾 Guardar cuotas</button>
+              {cuotasAgDe(planPl).length>0&&<button onClick={function(){if(window.confirm("¿Quitar el plan de cuotas? Los pagos ya cargados no se tocan."))BORRAR_PLAN_AG(idPlanAg(planPl));setPlanPl(null);}} style={{padding:"9px 10px",borderRadius:8,border:"1px solid #E05A4F66",background:"none",color:"#E05A4F",cursor:"pointer"}}>🗑️</button>}
+              <button onClick={function(){setPlanPl(null);}} style={{padding:"9px 12px",borderRadius:8,border:"1px solid #333",background:"none",color:"#888",cursor:"pointer"}}>Cancelar</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -8396,7 +8450,8 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
                     <div style={{marginBottom:10}}>
                       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6,marginBottom:4}}>
                         <label style={{fontSize:9,color:"#E07B00",textTransform:"uppercase"}}>➕ Este pago $</label>
-                        <button onClick={function(){setModalForm(function(f){return{...f,monto_parcial:String(Math.round(res.falta))};});}} style={{fontSize:10,color:"#4CAF50",background:"none",border:"1px solid #4CAF5044",borderRadius:6,padding:"3px 8px",cursor:"pointer"}}>Pagar todo lo que falta</button>
+                        <span style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"flex-end"}}>{modalPl._esAguinaldo&&(function(){var ec=estadoCuotasAg(modalPl,res.abonado),sig=ec.find(function(c){return !c.pagada;});if(!sig)return null;var resta=Math.round(sig.acum-res.abonado);return resta>0?<button onClick={function(){setModalForm(function(f){return{...f,monto_parcial:String(Math.min(resta,Math.round(res.falta)))};});}} style={{fontSize:10,color:"#8B2FC9",background:"none",border:"1px solid #8B2FC966",borderRadius:6,padding:"3px 8px",cursor:"pointer"}}>Cuota {ec.indexOf(sig)+1} · {fmt(resta)}</button>:null;})()}
+                        <button onClick={function(){setModalForm(function(f){return{...f,monto_parcial:String(Math.round(res.falta))};});}} style={{fontSize:10,color:"#4CAF50",background:"none",border:"1px solid #4CAF5044",borderRadius:6,padding:"3px 8px",cursor:"pointer"}}>Pagar todo lo que falta</button></span>
                       </div>
                       <input type="number" placeholder="0" value={modalForm.monto_parcial} onChange={function(e){var v=e.target.value;setModalForm(function(f){return{...f,monto_parcial:v};});}} style={{...INP,color:"#E07B00",border:"1px solid #E07B0066"}}/>
                       {T>0&&<div style={{fontSize:10,color:"#8C8C8C",marginTop:4}}>{quedaria>0.5?"Después de este pago quedarían por pagar "+fmt(quedaria)+". Podés hacer otro pago cuando quieras.":"Con este pago el sueldo queda pagado completo."}</div>}
@@ -21228,6 +21283,8 @@ var PERC_REALES={};
 var GUARDAR_PERC=function(){};
 // Facturas que hay que reclamarle al proveedor: egresos sin factura marcados para reclamar. {idEgreso:{estado:"pendiente"|"recibida", ...}}
 var RECLAMOS_FACTURA={};
+// Planes de cuotas de aguinaldo (pautas "plan_cuotas_ag", id "agcuotas_<empleado>_<AAAA-MM>"): { cuotas:[{fecha,monto}] }.
+var PLANES_AG={}, GUARDAR_PLAN_AG=function(){}, BORRAR_PLAN_AG=function(){};
 // Número de orden de compra de cada egreso: {idEgreso:"1234"}. Va aparte (pauta oc_egreso) para no tocar la tabla de gastos.
 var OC_EGRESOS={};
 // Papelera de vencimientos: lo que se borra desde Vencimientos o Deuda queda guardado (pauta venc_papelera) para poder restaurarlo.
@@ -31930,6 +31987,14 @@ export default function App() {
     try{ var dr2=JSON.parse(x.texto||"{}"); reclamosFact[String(x.id).replace(/^reclamo_/,"")]=dr2; }catch(e){}
   });
   RECLAMOS_FACTURA=reclamosFact;
+  var planesAg={};
+  pautas.forEach(function(x){
+    if(x.ambito!=="plan_cuotas_ag")return;
+    try{ planesAg[x.id]=JSON.parse(x.texto||"{}"); }catch(e){}
+  });
+  PLANES_AG=planesAg;
+  GUARDAR_PLAN_AG=function(id,cuotas){ guardarOfPauta("plan_cuotas_ag",{id:id,cuotas:cuotas}); };
+  BORRAR_PLAN_AG=function(id){ borrarPauta(id); };
   var afipComps={};
   pautas.forEach(function(x){
     if(x.ambito!=="afip_comp")return;

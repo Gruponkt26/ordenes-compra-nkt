@@ -2564,6 +2564,13 @@ function GestProveedoresPanel(p) {
   var [guardadoOk,setGuardadoOk]=useState(false);
   var [formMov,setFormMov]=useState({tipo:"compra",local:"l1",monto:"",medio_pago:"",fecha:new Date().toISOString().split("T")[0],notas:"",facturado:false,facturacion:""});
   var INP={padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"};
+  // Si se llegó con «Pagar» desde Dependencias, se abre el proveedor en su cuenta corriente con el pago a medio llenar.
+  useEffect(function(){
+    var pd=PAGAR_PROV_PEDIDO; if(!pd)return; PAGAR_PROV_PEDIDO=null;
+    setSel(pd.provId); setTabSel("saldos"); setEditMovId(null);
+    setFormMov({tipo:"pago",local:pd.local,monto:pd.monto>0?String(Math.round(pd.monto*100)/100):"",medio_pago:"",fecha:new Date().toISOString().split("T")[0],notas:"",facturado:false,facturacion:""});
+    setShowFormMov(true);
+  },[]);
   var saldos=p.saldos||[];
   var onSaveMov=p.onSaveMov, onDeleteMov=p.onDeleteMov;
   var fmt=function(n){return "$"+(Math.round(n)||0).toLocaleString("es-AR");};
@@ -6140,6 +6147,12 @@ function PanelProveedoresLocal({localId, gastos}){
     if(deudaAlProv(pv)>0.5)porProv[k]={nombre:k,total:0,deuda:0,items:[]};
   });
   var lista=Object.keys(porProv).map(function(k){return porProv[k];}).filter(function(x){return !q||x.nombre.toLowerCase().indexOf(q)!==-1;}).sort(function(a,b){return b.total-a.total||deudaAlProv(provDeNombre(b.nombre))-deudaAlProv(provDeNombre(a.nombre));});
+  // Última fecha de la deuda: la de la última compra a cuenta corriente en este local (o la del saldo inicial si no hubo compras).
+  function ultimaFechaDeuda(pv){
+    var ms=(DEUDA_PROV.saldos||[]).filter(function(m){return m.prov_id===pv.id&&m.local===localId&&m.fecha;});
+    var cs=ms.filter(function(m){return m.tipo==="compra";}); if(cs.length===0)cs=ms.filter(function(m){return m.tipo==="saldo_inicial";});
+    return cs.reduce(function(a,m){return String(m.fecha)>a?String(m.fecha):a;},"").substring(0,10);
+  }
   var totalAdeudado=lista.reduce(function(a,x){var d=deudaAlProv(provDeNombre(x.nombre));return d>0.5?a+d:a;},0);
   var total=lista.reduce(function(a,x){return a+x.total;},0), totalDeuda=lista.reduce(function(a,x){return a+x.deuda;},0);
   var COL=loc.color||"#1A6B8A";
@@ -6178,9 +6191,11 @@ function PanelProveedoresLocal({localId, gastos}){
                 return(
                   <div onClick={function(e){e.stopPropagation();}} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,marginTop:6,fontSize:11}}>
                     <span style={{color:d>0.5?"#E07B00":"#3A7D44",fontWeight:700}}>{d>0.5?"💳 Deuda a saldar: "+fmtP(d):"A favor nuestro: "+fmtP(-d)}</span>
+                    {d>0.5&&ultimaFechaDeuda(pv)&&<span style={{color:"#8C8C8C"}}>🕓 última compra: {fmtDate(ultimaFechaDeuda(pv))}</span>}
                     {d>0.5&&<span style={{display:"inline-flex",alignItems:"center",gap:5,color:vencida?"#E05A4F":"#8C8C8C"}}>📅 fecha
                       <input type="date" value={fch} onChange={function(e){GUARDAR_DEUDA_FECHA(localId,pv.id,e.target.value);}} style={{padding:"3px 6px",borderRadius:6,border:"1px solid "+(vencida?"#E05A4F66":"#2A2A2A"),background:"#111",color:"#F0EDE8",fontSize:11,fontFamily:"inherit"}}/>
                       {vencida&&<b>vencida</b>}</span>}
+                    {d>0.5&&<button onClick={function(){IR_A_PAGAR_PROV(pv.id,localId,d);}} style={{padding:"4px 12px",borderRadius:7,border:"none",background:"#3A7D44",color:"#fff",fontWeight:700,fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>💸 Pagar</button>}
                   </div>);
               })()}
             </div>
@@ -21314,6 +21329,8 @@ var RECLAMOS_FACTURA={};
 // Planes de cuotas de aguinaldo (pautas "plan_cuotas_ag", id "agcuotas_<empleado>_<AAAA-MM>"): { cuotas:[{fecha,monto}] }.
 // Deuda con cada proveedor (cuenta corriente de Compras) y la fecha en que se piensa saldar (pautas "deuda_prov_fecha", id "dpf_<local>_<proveedor>").
 var DEUDA_PROV={saldos:[],provs:[],fechas:{}}, GUARDAR_DEUDA_FECHA=function(){};
+// «Pagar» desde Dependencias ▸ Proveedores: lleva a Compras ▸ Proveedores ▸ cuenta corriente con el pago listo para completar.
+var PAGAR_PROV_PEDIDO=null, IR_A_PAGAR_PROV=function(){};
 var PLANES_AG={}, GUARDAR_PLAN_AG=function(){}, BORRAR_PLAN_AG=function(){};
 // Número de orden de compra de cada egreso: {idEgreso:"1234"}. Va aparte (pauta oc_egreso) para no tocar la tabla de gastos.
 var OC_EGRESOS={};
@@ -32528,6 +32545,7 @@ export default function App() {
     setVencGrupo(typeof g==="string"?g:null);
     abrirModulo("admin","vencimientos");
   }
+  IR_A_PAGAR_PROV=function(provId,local,monto){ PAGAR_PROV_PEDIDO={provId:provId,local:local,monto:monto}; limpiarTabs(); setModulo("compras"); setSubCompras("proveedores"); };
   function abrirModulo(id,vistaInicial){
     limpiarTabs();
     setModulo(id);

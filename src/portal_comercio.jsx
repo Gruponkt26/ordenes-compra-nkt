@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { descargarPlaca } from "./placa_comercio.js";
 import { descargarCartel } from "./cartel_comercio.js";
 import { SURL, SH } from "./comun.js";
-import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave, normBono, bonoActivo, cargarBonosComercio, promoDias, promoCuando, promoAhora } from "./grupo.jsx";
+import { linkWsp, leerPauta, achicarLogo, subirLogoComercio, TarjetaComercio, cargarNovedadesComercios, cargarSociosPorComercio, semanaClave, achicarFotoNov, subirFotoNovedad, fechaCorta, promoVigente, normCodigo, estadoCupon, renovarCupon, reactivarCupon, cargarConfigGrupo, otorgarJugada, cargarOfertasPremio, cargarPremios, cargarSorteos, premiosDelMes, guardarFila, cargarCanjesComercios, resumenCanjes, cargarOpinionesComercios, resumenOpiniones, detalleOpinion, PREGUNTAS_COMERCIO, leerMenu, contarSociosComunidad, armarReporteComercio, textoReporteComercio, mesAnteriorClave, nombreMesClave, mesClave, normBono, bonoActivo, cargarBonosComercio, promoDias, promoCuando, promoAhora } from "./grupo.jsx";
 
 var CAMPOS = ["nombre", "desc", "direccion", "horarios", "wsp", "carta", "menu", "regalo_qr", "instagram", "color", "logo", "beneficio", "promo_desde", "promo_hasta", "promo_cond", "promo_dias", "promo_h1", "promo_h2"];
 var PAUTAS = [
@@ -231,6 +231,18 @@ export default function PortalComercio() {
     setOcupadoC(true); setMsgC(""); setCuponC(null); setBonoC(null);
     leerPauta("cupon_" + c).then(function (x) { setOcupadoC(false); if (!x) setMsgC("No existe un cupón con el código " + c + "."); else setCuponC(x); });
   }
+  function reactivar() {
+    if (!cuponC || estadoCupon(cuponC) !== "vencido") return;
+    var nombrePila = String(cuponC.nombre || "").split(" ")[0] || "el socio";
+    if (!window.confirm("¿" + nombrePila + " hizo una compra hoy en tu comercio?\n\nSi es así se le da un cupón nuevo (el vencido no se puede canjear).")) return;
+    setOcupadoC(true);
+    reactivarCupon(cuponC, "", (pub && pub.nombre) || "").then(function (r) {
+      setOcupadoC(false);
+      if (r.nuevo) { setCuponC(r.nuevo); setMsgC("✅ Cupón nuevo listo: " + r.nuevo.codigo + ". Ya lo podés canjear en esta compra."); }
+      else if (r.ya) { setCuponC(r.ya); setMsgC("Ya tiene un cupón vigente: " + r.ya.codigo + "."); }
+      else setMsgC(r.error || "No se pudo reactivar.");
+    });
+  }
   function canjear() {
     if (!cuponC || estadoCupon(cuponC) !== "activo") return;
     var promo = promoVigente(pub);
@@ -380,6 +392,7 @@ export default function PortalComercio() {
                   {ok && promo && !promoAhora(pub) && <div style={{ color: "#E5C467", marginTop: 4, fontWeight: 700 }}>⏰ Tu promo vale {promoCuando(pub)}: ahora no corresponde.</div>}
                   {ok && (promo ? <div style={{ color: "#F0EDE8", fontWeight: 700, marginTop: 4 }}>🎁 Le corresponde: {promo}</div> : <div style={{ color: "#E5C467", marginTop: 4 }}>⚠️ Tu tarjeta no tiene una promo vigente.</div>)}
                 </div>
+                {est === "vencido" && <button onClick={reactivar} disabled={ocupadoC} style={{ width: "100%", marginTop: 10, padding: "13px", borderRadius: 10, border: "none", background: "#8B6A1A", color: "#fff", fontFamily: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>🔄 Hizo una compra: darle un cupón nuevo</button>}
                 {ok && promo && (
                   <div>
                     <label style={lbl}>¿Cuánto gastó? (opcional, es para tus números)</label>

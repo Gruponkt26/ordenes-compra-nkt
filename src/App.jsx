@@ -6126,7 +6126,21 @@ function PanelProveedoresLocal({localId, gastos}){
     var m=parseFloat(g.monto)||0, d=montoDeudaDeGasto(g);
     x.total+=m; x.deuda+=d; x.items.push(g);
   });
-  var lista=Object.keys(porProv).map(function(k){return porProv[k];}).filter(function(x){return !q||x.nombre.toLowerCase().indexOf(q)!==-1;}).sort(function(a,b){return b.total-a.total;});
+  // Deuda con el proveedor en este local (cuenta corriente de Compras) y la fecha en que se piensa saldar.
+  function provDeNombre(n){var t=String(n||"").trim().toLowerCase();return (DEUDA_PROV.provs||[]).find(function(pv){return String(pv.nombre||"").trim().toLowerCase()===t;});}
+  function deudaAlProv(pv){
+    if(!pv)return 0;
+    return (DEUDA_PROV.saldos||[]).filter(function(m){return m.prov_id===pv.id&&m.local===localId;}).reduce(function(a,m){var v=parseFloat(m.monto)||0;return a+(m.tipo==="pago"?-v:v);},0);
+  }
+  // Proveedores con deuda a saldar en este local que no tuvieron gastos en el período: se muestran igual.
+  (DEUDA_PROV.provs||[]).forEach(function(pv){
+    var k=String(pv.nombre||"").trim();
+    if(!k||porProv[k])return;
+    if(Object.keys(porProv).some(function(n){return n.toLowerCase()===k.toLowerCase();}))return;
+    if(deudaAlProv(pv)>0.5)porProv[k]={nombre:k,total:0,deuda:0,items:[]};
+  });
+  var lista=Object.keys(porProv).map(function(k){return porProv[k];}).filter(function(x){return !q||x.nombre.toLowerCase().indexOf(q)!==-1;}).sort(function(a,b){return b.total-a.total||deudaAlProv(provDeNombre(b.nombre))-deudaAlProv(provDeNombre(a.nombre));});
+  var totalAdeudado=lista.reduce(function(a,x){var d=deudaAlProv(provDeNombre(x.nombre));return d>0.5?a+d:a;},0);
   var total=lista.reduce(function(a,x){return a+x.total;},0), totalDeuda=lista.reduce(function(a,x){return a+x.deuda;},0);
   var COL=loc.color||"#1A6B8A";
   var INPp={padding:"8px 11px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,boxSizing:"border-box"};
@@ -6143,6 +6157,7 @@ function PanelProveedoresLocal({localId, gastos}){
         <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5}}>{loc.emoji} {loc.nombre} · gastado en proveedores · {mes==="todos"?"todos los meses":mes}</div>
         <div style={{fontSize:24,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmtP(total)}</div>
         <div style={{fontSize:11,color:"#8C8C8C"}}>{lista.length} proveedor{lista.length===1?"":"es"}{totalDeuda>0.5?" · a deuda "+fmtP(totalDeuda):""}</div>
+        {totalAdeudado>0.5&&<div style={{fontSize:11,color:"#E07B00",marginTop:2}}>Deuda a saldar con proveedores: <b>{fmtP(totalAdeudado)}</b></div>}
       </div>
       {lista.length===0&&<div style={{textAlign:"center",padding:"26px 0",color:"#6E6E6E"}}>No hay egresos de proveedores {mes==="todos"?"":"en "+mes}.</div>}
       {lista.map(function(x){
@@ -6156,6 +6171,18 @@ function PanelProveedoresLocal({localId, gastos}){
               </div>
               <div style={{height:3,background:"#1A1A1A",borderRadius:2,marginTop:6}}><div style={{width:pct+"%",height:3,background:COL,borderRadius:2}}/></div>
               {x.deuda>0.5&&<div style={{fontSize:10,color:"#E07B00",marginTop:4}}>A deuda: {fmtP(x.deuda)}</div>}
+              {(function(){
+                var pv=provDeNombre(x.nombre); if(!pv)return null;
+                var d=deudaAlProv(pv); if(Math.abs(d)<0.5)return null;
+                var idF="dpf_"+localId+"_"+pv.id, fch=(DEUDA_PROV.fechas||{})[idF]||"", vencida=d>0.5&&fch&&fch<hoy;
+                return(
+                  <div onClick={function(e){e.stopPropagation();}} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,marginTop:6,fontSize:11}}>
+                    <span style={{color:d>0.5?"#E07B00":"#3A7D44",fontWeight:700}}>{d>0.5?"💳 Deuda a saldar: "+fmtP(d):"A favor nuestro: "+fmtP(-d)}</span>
+                    {d>0.5&&<span style={{display:"inline-flex",alignItems:"center",gap:5,color:vencida?"#E05A4F":"#8C8C8C"}}>📅 fecha
+                      <input type="date" value={fch} onChange={function(e){GUARDAR_DEUDA_FECHA(localId,pv.id,e.target.value);}} style={{padding:"3px 6px",borderRadius:6,border:"1px solid "+(vencida?"#E05A4F66":"#2A2A2A"),background:"#111",color:"#F0EDE8",fontSize:11,fontFamily:"inherit"}}/>
+                      {vencida&&<b>vencida</b>}</span>}
+                  </div>);
+              })()}
             </div>
             {ab&&(
               <div style={{padding:"0 13px 10px"}}>
@@ -21285,6 +21312,8 @@ var GUARDAR_PERC=function(){};
 // Facturas que hay que reclamarle al proveedor: egresos sin factura marcados para reclamar. {idEgreso:{estado:"pendiente"|"recibida", ...}}
 var RECLAMOS_FACTURA={};
 // Planes de cuotas de aguinaldo (pautas "plan_cuotas_ag", id "agcuotas_<empleado>_<AAAA-MM>"): { cuotas:[{fecha,monto}] }.
+// Deuda con cada proveedor (cuenta corriente de Compras) y la fecha en que se piensa saldar (pautas "deuda_prov_fecha", id "dpf_<local>_<proveedor>").
+var DEUDA_PROV={saldos:[],provs:[],fechas:{}}, GUARDAR_DEUDA_FECHA=function(){};
 var PLANES_AG={}, GUARDAR_PLAN_AG=function(){}, BORRAR_PLAN_AG=function(){};
 // Número de orden de compra de cada egreso: {idEgreso:"1234"}. Va aparte (pauta oc_egreso) para no tocar la tabla de gastos.
 var OC_EGRESOS={};
@@ -31994,6 +32023,13 @@ export default function App() {
     try{ planesAg[x.id]=JSON.parse(x.texto||"{}"); }catch(e){}
   });
   PLANES_AG=planesAg;
+  var fechasDeuda={};
+  pautas.forEach(function(x){
+    if(x.ambito!=="deuda_prov_fecha")return;
+    try{ fechasDeuda[x.id]=JSON.parse(x.texto||"{}").fecha||""; }catch(e){}
+  });
+  DEUDA_PROV={saldos:saldosProveedores,provs:proveedores,fechas:fechasDeuda};
+  GUARDAR_DEUDA_FECHA=function(localId,provId,fecha){ guardarOfPauta("deuda_prov_fecha",{id:"dpf_"+localId+"_"+provId,fecha:fecha}); };
   GUARDAR_PLAN_AG=function(id,cuotas){ guardarOfPauta("plan_cuotas_ag",{id:id,cuotas:cuotas}); };
   BORRAR_PLAN_AG=function(id){ borrarPauta(id); };
   var afipComps={};

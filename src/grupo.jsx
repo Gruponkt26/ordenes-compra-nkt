@@ -1795,7 +1795,7 @@ export function estadoCupon(c) {
   return "activo";
 }
 // Cupón siguiente: apenas se usa (o vence) el anterior, la persona recibe uno nuevo para su próxima compra. Siempre hay uno solo vigente por persona.
-export async function renovarCupon(wsp, cfg) {
+export async function renovarCupon(wsp, cfg, extra) {
   var m = await leerPauta("com_" + wsp);
   if (!m) return null;
   if (await esEmpleadoWsp(wsp, nombreCompleto(m))) return null;   // los empleados no tienen cupones
@@ -1803,18 +1803,34 @@ export async function renovarCupon(wsp, cfg) {
   for (var i = 0; i < 8; i++) { var c = codigoNuevo(); if (!(await leerPauta("cupon_" + c))) { codigo = c; break; } }
   if (!codigo) return null;
   var ahora = new Date();
-  var cupon = { prueba: m.prueba ? 1 : 0, codigo: codigo, wsp: wsp, nombre: nombreCompleto(m), pct: pctPara(cfg, ""), creado: ahora.toISOString(), vence: new Date(ahora.getTime() + ((cfg && cfg.cuponDias) || 30) * 86400000).toISOString(), estado: "activo", renovado: 1 };
+  var cupon = { prueba: m.prueba ? 1 : 0, codigo: codigo, wsp: wsp, nombre: nombreCompleto(m), pct: pctPara(cfg, ""), creado: ahora.toISOString(), vence: new Date(ahora.getTime() + ((cfg && cfg.cuponDias) || 30) * 86400000).toISOString(), estado: "activo", renovado: 1, ...(extra || {}) };
   if (!(await guardarFila("cupon_" + codigo, "cupon", cupon))) return null;
   await guardarFila("com_" + wsp, "comunidad", { ...m, cupon: codigo });
   return cupon;
 }
-// El cupón vigente de esa persona: si el que tenía ya se usó o venció, se le genera el siguiente.
+// El cupón vigente de esa persona: si el que tenía ya se usó, se le genera el siguiente. Si VENCIÓ sin usarse no se renueva solo:
+// el nuevo lo da el comercio o el local al registrar una compra (reactivarCupon).
 export async function cuponActual(c, cfg) {
   var m = await leerPauta("com_" + c.wsp);
   if (!m) return null;
   var act = m.cupon && m.cupon !== c.codigo ? await leerPauta("cupon_" + m.cupon) : c;
-  if (act && estadoCupon(act) === "activo") return act;
+  if (act && (estadoCupon(act) === "activo" || estadoCupon(act) === "vencido")) return act;
   return await renovarCupon(c.wsp, cfg || await cargarConfigGrupo());
+}
+// Compra de un socio cuyo cupón venció: se le da uno nuevo. Lo registra el cajero o el comercio. Un cupón vencido solo se reactiva una vez
+// (al reactivarlo la ficha pasa a apuntar al nuevo) y nunca si el socio ya tiene uno vigente.
+export async function reactivarCupon(cupon, quien, lugar) {
+  var fresco = await leerPauta("cupon_" + cupon.codigo);
+  if (!fresco || estadoCupon(fresco) !== "vencido") return { error: "Ese cupón no está vencido." };
+  var m = await leerPauta("com_" + cupon.wsp);
+  if (!m) return { error: "No encontramos a este socio en la comunidad." };
+  if (m.cupon && m.cupon !== cupon.codigo) {
+    var otro = await leerPauta("cupon_" + m.cupon);
+    if (otro && estadoCupon(otro) === "activo") return { ya: otro };
+    if (otro && otro.renovado) return { error: "Ese cupón vencido ya fue reemplazado por otro." };
+  }
+  var nuevo = await renovarCupon(cupon.wsp, await cargarConfigGrupo(), { reactivado_por: quien || "", reactivado_en: lugar || "", reactivado_at: new Date().toISOString(), reactivado_de: cupon.codigo });
+  return nuevo ? { nuevo: nuevo } : { error: "No se pudo generar el cupón nuevo (¿es empleado/a?). Probá de nuevo." };
 }
 // Crea el cupón de quien se suma (o devuelve el que ya tenía) y lo asocia a su ficha de la comunidad.
 async function emitirCupon(socio, cfg) {
@@ -1937,7 +1953,7 @@ export function TarjetaCupon(props) {
       <div style={{ fontSize: 12, color: "#B8B8B8", lineHeight: 1.6, marginTop: 8 }}>
         {est === "activo" && <span><b style={{ color: "#8FD19A" }}>Válido en cualquiera de los lugares de la comunidad:</b> todos los comercios adheridos. Mostralo en caja. Vence el {new Date(c.vence).toLocaleDateString("es-AR")}. Se usa una sola vez; cuando lo uses, tu próximo cupón ya queda listo para tu siguiente compra.</span>}
         {est === "usado" && <span>✅ Este cupón ya fue usado.</span>}
-        {est === "vencido" && <span>⌛ Este cupón venció el {new Date(c.vence).toLocaleDateString("es-AR")}.</span>}
+        {est === "vencido" && <span>⌛ Este cupón venció el {new Date(c.vence).toLocaleDateString("es-AR")}. <b style={{ color: "#E5C467" }}>Con tu próxima compra en cualquiera de los lugares de la comunidad te damos uno nuevo:</b> avisale al cajero o al comercio.</span>}
       </div>
       {est === "activo" && (
         <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
@@ -2518,6 +2534,17 @@ export function PanelCanje(props) {
     setOcupado(true); setMsg(""); setCupon(null);
     leerPauta("cupon_" + c).then(function (x) { setOcupado(false); if (!x) setMsg("No existe un cupón con el código " + c + "."); else setCupon(x); });
   }
+  function reactivar() {
+    if (!cupon || estadoCupon(cupon) !== "vencido") return;
+    if (!window.confirm("¿" + cupon.nombre + " hizo una compra hoy?\n\nSi es así se le da un cupón nuevo (el vencido no se puede canjear).")) return;
+    setOcupado(true);
+    reactivarCupon(cupon, props.usuario || "", props.local || "").then(function (r) {
+      setOcupado(false);
+      if (r.nuevo) { setCupon(r.nuevo); setMsg("✅ Cupón nuevo listo: " + r.nuevo.codigo + ". Ya se puede canjear en esta compra."); }
+      else if (r.ya) { setCupon(r.ya); setMsg("Ya tiene un cupón vigente: " + r.ya.codigo + "."); }
+      else setMsg(r.error || "No se pudo reactivar.");
+    });
+  }
   function canjear() {
     if (!cupon || estadoCupon(cupon) !== "activo") return;
     var empC = empleadoDeWsp(cupon.wsp, cupon.nombre); if (empC) { setMsg("🚫 No se puede canjear: " + empC.nombre + " es empleado/a y ya tiene su descuento del " + DESCUENTO_EMPLEADOS + "%."); return; }
@@ -2565,6 +2592,7 @@ export function PanelCanje(props) {
             {cupon.usado_at && <div>Canjeado el {new Date(cupon.usado_at).toLocaleString("es-AR")}{cupon.usado_local ? " en " + cupon.usado_local : ""}</div>}
           </div>
           {empCupon && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "#1A0D0A", border: "1px solid #C1440E88", fontSize: 12.5, color: "#FF8A5C", fontWeight: 700 }}>🚫 No se puede canjear: {empCupon.nombre} es empleado/a y ya tiene su descuento del {DESCUENTO_EMPLEADOS}%. No lo canjees.</div>}
+          {est === "vencido" && !empCupon && <button onClick={reactivar} disabled={ocupado} style={{ marginTop: 10, width: "100%", padding: "12px", borderRadius: 10, border: "none", background: "#8B6A1A", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>🔄 Hizo una compra: darle un cupón nuevo</button>}
           {est === "activo" && !empCupon && <button onClick={canjear} style={{ marginTop: 10, width: "100%", padding: "12px", borderRadius: 10, border: "none", background: "#3A7D44", color: "#fff", fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Canjear ahora</button>}
         </div>
       )}

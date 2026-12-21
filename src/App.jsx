@@ -2629,6 +2629,7 @@ function GestProveedoresPanel(p) {
   }
   function doSaveMov(){
     if(!formMov.monto||!sel)return;
+    if(formMov.tipo==="pago"&&!formMov.medio_pago){alert("Falta la forma de pago. Elegí con qué se pagó para poder guardar.");return;}
     var editando=editMovId?saldos.find(function(m){return m.id===editMovId;}):null;
     var movId=editando?editando.id:String(Date.now());
     var mov={id:movId,prov_id:sel,local:formMov.local,tipo:formMov.tipo,monto:parseFloat(formMov.monto),medio_pago:formMov.tipo==="pago"?formMov.medio_pago:"Cuenta corriente",fecha:formMov.fecha,notas:formMov.notas,usuario:editando?(editando.usuario||p.usuario||""):(p.usuario||""),created_at:editando?(editando.created_at||new Date().toISOString()):new Date().toISOString()};
@@ -2894,7 +2895,7 @@ function GestProveedoresPanel(p) {
                         {formMov.tipo==="pago"&&(
                         <div style={{marginBottom:10}}>
                           <label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4}}>Medio de pago</label>
-                          <select value={formMov.medio_pago} onChange={function(e){setFormMov(function(f){return{...f,medio_pago:e.target.value};});}} style={INP}>
+                          <select value={formMov.medio_pago} onChange={function(e){setFormMov(function(f){return{...f,medio_pago:e.target.value};});}} style={{...INP,border:formMov.medio_pago?INP.border:"1px solid #E05A4F"}}>
                             <option value="">-- Seleccioná --</option>
                             <optgroup label="Caja Mayor">
                               <option>Caja Mayor - Bodegón</option><option>Caja Mayor - Kusama</option><option>Caja Mayor - Colantonio's</option>
@@ -2906,6 +2907,7 @@ function GestProveedoresPanel(p) {
                             </optgroup>
                             <optgroup label="Otros"><option>Cheque</option><option>Otro</option></optgroup>
                           </select>
+                          {!formMov.medio_pago&&<div style={{fontSize:10,color:"#E05A4F",marginTop:4}}>Elegí la forma de pago para poder guardar.</div>}
                         </div>
                         )}
                         {formMov.tipo==="pago"&&(
@@ -2946,7 +2948,7 @@ function GestProveedoresPanel(p) {
                           <input value={formMov.notas} onChange={function(e){setFormMov(function(f){return{...f,notas:e.target.value};});}} placeholder="Opcional..." style={INP}/>
                         </div>
                         <div style={{display:"flex",gap:8}}>
-                          <button onClick={doSaveMov} style={{flex:1,padding:"10px",borderRadius:8,border:"none",background:"#D4A017",color:"#000",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:700,cursor:"pointer"}}>💾 Guardar</button>
+                          <button onClick={doSaveMov} style={{flex:1,padding:"10px",borderRadius:8,border:"none",opacity:(formMov.tipo==="pago"&&!formMov.medio_pago)?0.5:1,background:"#D4A017",color:"#000",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:700,cursor:"pointer"}}>💾 Guardar</button>
                           <button onClick={function(){setShowFormMov(false);setEditMovId(null);}} style={{padding:"10px 14px",borderRadius:8,border:"1px solid #333",background:"none",color:"#888",cursor:"pointer"}}>Cancelar</button>
                         </div>
                       </div>

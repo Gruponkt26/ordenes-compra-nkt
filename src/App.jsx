@@ -26558,6 +26558,58 @@ function MisDatosPersonales(p){
     </div>
   );
 }
+// Lo que cobró cada empleado, mes por mes, para que lo vea en su propia ficha: solo los pagos y adelantos de ese empleado.
+function MisPagosEmpleado(p){
+  var emp=p.emp; if(!emp)return null;
+  var hoyY=String(new Date().getFullYear());
+  var [anio,setAnio]=useState(hoyY);
+  var fmt=function(n){return "$"+(Math.round(parseFloat(n)||0)).toLocaleString("es-AR");};
+  var MN=["","enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  var mios=(p.sueldos||[]).filter(function(x){return x.empleado_id===emp.id&&(x.estado==="pagado"||x.estado==="parcial");});
+  var adel=(p.adelantos||[]).filter(function(a){return a.empleado_id===emp.id;});
+  var anios=[hoyY]; mios.concat(adel).forEach(function(x){var y=String(x.periodo||x.fecha||"").substring(0,4); if(y&&anios.indexOf(y)<0)anios.push(y);});
+  anios.sort().reverse();
+  var filas=mios.filter(function(x){return String(x.periodo||"").substring(0,4)===anio;}).map(function(x){
+    var ag=x.concepto_extra&&x.concepto_extra!=="null";
+    var misAdel=adel.filter(function(a){return String(a.sueldo_id)===String(x.id);}).reduce(function(t,a){return t+(parseFloat(a.monto)||0);},0);
+    var bruto=parseFloat(x.monto)||0;
+    var cobrado=x.estado==="parcial"?(parseFloat(x.monto_parcial)||0):Math.max(0,bruto-misAdel);
+    var pr=String(x.periodo).split("-");
+    return {k:x.id,periodo:x.periodo,ag:ag,tipoAg:x.concepto_extra,titulo:ag?"🎁 Aguinaldo "+(x.concepto_extra==="ag_jul"?"1.er semestre":"2.º semestre"):MN[parseInt(pr[1],10)]+" "+pr[0],bruto:bruto,adel:misAdel,cobrado:cobrado,estado:x.estado,fecha:x.fecha_pago};
+  }).sort(function(a,b){return String(b.periodo).localeCompare(String(a.periodo))||(a.ag?-1:1);});
+  var totalCobrado=filas.reduce(function(t,x){return t+x.cobrado+x.adel;},0);
+  var adelanto=adel.filter(function(a){return String(a.fecha||"").substring(0,4)===anio;}).sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var CAJ={background:"#0A0A0A",border:"1px solid #161616",borderRadius:12,padding:"12px 14px",marginBottom:10};
+  return(
+    <div style={CAJ}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+        <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5}}>💵 Lo que cobré</div>
+        <select value={anio} onChange={function(e){setAnio(e.target.value);}} style={{padding:"4px 8px",borderRadius:7,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontSize:12}}>
+          {anios.map(function(y){return <option key={y} value={y}>{y}</option>;})}
+        </select>
+      </div>
+      {filas.length===0&&<div style={{fontSize:12,color:"#6E6E6E"}}>Todavía no hay pagos registrados en {anio}.</div>}
+      {filas.map(function(x){return(
+        <div key={x.k} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"7px 0",borderTop:"1px solid #161616",fontSize:12.5}}>
+          <div>
+            <div style={{color:x.ag?"#B07CE0":"#F0EDE8",fontWeight:700,textTransform:"capitalize"}}>{x.titulo}</div>
+            <div style={{fontSize:10.5,color:"#7E7E7E"}}>{x.estado==="parcial"?"🔸 pago parcial":"✅ pagado"}{x.fecha?" · "+String(x.fecha).substring(8,10)+"/"+String(x.fecha).substring(5,7):""}{x.adel>0?" · incluye adelantos por "+fmt(x.adel):""}</div>
+          </div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontWeight:800,color:"#8FD19A"}}>{fmt(x.cobrado)}</div>
+            {x.adel>0&&<div style={{fontSize:10,color:"#D4A017"}}>+ {fmt(x.adel)} adelantos</div>}
+          </div>
+        </div>);})}
+      {filas.length>0&&<div style={{display:"flex",justifyContent:"space-between",borderTop:"1px solid #2A2A2A",paddingTop:8,marginTop:2,fontSize:12.5}}><span style={{color:"#B8B8B8"}}>Total {anio} (con adelantos)</span><b style={{color:"#F0EDE8"}}>{fmt(totalCobrado)}</b></div>}
+      {adelanto.length>0&&(
+        <div style={{marginTop:10}}>
+          <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Adelantos que me dieron</div>
+          {adelanto.map(function(a){return <div key={a.id} style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#B8B8B8",padding:"3px 0"}}><span>{String(a.fecha||"").substring(8,10)}/{String(a.fecha||"").substring(5,7)}{a.aplicado?" · ya descontado":" · se descuenta en la próxima liquidación"}</span><b style={{color:"#D4A017"}}>{fmt(a.monto)}</b></div>;})}
+        </div>)}
+    </div>
+  );
+}
+
 function FichaLaboral(p){
   var emp=p.emp, admin=!!p.verAdmin;
   var fichajes=p.fichajes||[], vacaciones=p.vacaciones||[], justificativos=p.justificativos||[];
@@ -26655,6 +26707,7 @@ function FichaLaboral(p){
         </select>
       </div>
 
+      {!admin&&<MisPagosEmpleado emp={emp} sueldos={p.sueldos} adelantos={p.adelantos}/>}
       <div style={CAJA}>
         <div style={TIT}>Antigüedad</div>
         <div style={{fontSize:12.5,color:"#D8D8D8"}}>
@@ -33994,7 +34047,7 @@ export default function App() {
           {!esSofia&&subCompras==="mificha"&&(
             <FichaLaboral
               emp={empleados.find(function(e){return e.id===cu.empleado_id;})||empleados.find(function(e){return String(e.nombre||"").trim().toLowerCase()===String(cu.nombre||"").trim().toLowerCase();})||null}
-              fichajes={fichajes} vacaciones={vacaciones} justificativos={justificativos} usuario={cu.nombre} verAdmin={false}/>
+              fichajes={fichajes} vacaciones={vacaciones} justificativos={justificativos} sueldos={sueldos} adelantos={adelantos} usuario={cu.nombre} verAdmin={false}/>
           )}
 
           {!esSofia&&subCompras==="fichar"&&(

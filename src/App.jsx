@@ -27323,6 +27323,12 @@ function PanelRecibosFC(p){
       doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text((mixtoPdf||(f.modo==="aguinaldo"&&c.sueldoConv>0))?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);
       doc.text("$",cols[3]+1.5,y+4.2); doc.text(n2(c.total),cols[4]-1.5,y+4.2,{align:"right"});
       var yTxt=y+RH+0.6;
+      // Aguinaldo: una línea que aclara cómo se calculó.
+      if(f.modo==="aguinaldo"){
+        doc.setFont("helvetica","italic"); doc.setFontSize(6.8); doc.setTextColor(90);
+        doc.text("Aguinaldo: 50 % de la mejor remuneración mensual del semestre"+(c.sueldoConv>0?" (parte por convenio y parte fuera de convenio)":"")+", proporcional a los días trabajados si ingresó durante el semestre. Se descuentan los adelantos de aguinaldo.",X+1.5,yTxt+3.6,{maxWidth:Wd-3});
+        doc.setTextColor(0); doc.setFont("helvetica","normal");
+      }
       // Firma del empleado, en todos los recibos.
       var ys=yTxt+14;
       doc.setDrawColor(90); doc.line(X+Wd-78,ys,X+Wd-8,ys);

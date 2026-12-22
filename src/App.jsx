@@ -27359,8 +27359,12 @@ function PanelRecibosFC(p){
         var inf=infoAguinaldo(f), prop=inf&&inf.proporcional;
         fila(tAg,"","","",true);
         if(inf&&inf.mejor){
-          if(inf.mejor.conv>0)fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · por convenio","","",n2(inf.mejor.conv));
-          if(inf.mejor.sin>0)fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · fuera de convenio","","",n2(inf.mejor.sin));
+          // Solo quien cobra una parte por convenio y otra fuera lleva la distinción; el resto, un único renglón sin mencionarla.
+          var ambas=inf.mejor.conv>0&&inf.mejor.sin>0;
+          if(ambas){
+            fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · por convenio","","",n2(inf.mejor.conv));
+            fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · fuera de convenio","","",n2(inf.mejor.sin));
+          } else fila("Mejor sueldo del semestre ("+inf.mejor.mes+")","","",n2(inf.mejor.conv+inf.mejor.sin));
         }
         if(prop)fila("Días trabajados en el semestre"+(inf.alta?" (ingresó el "+inf.alta.toLocaleDateString("es-AR")+")":""),"",inf.dias+" de "+inf.totalDias,"");
         var pct50="50 %"+(prop?" × "+inf.dias+"/"+inf.totalDias:"");

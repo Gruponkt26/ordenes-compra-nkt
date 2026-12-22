@@ -27493,6 +27493,19 @@ function PanelRecibosFC(p){
                   {campo("Aguinaldo fuera de convenio $","monto_aguinaldo","number")}
                 </div>
                 <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:6,lineHeight:1.5}}>Si la planilla anual ya tiene el aguinaldo de ese empleado, el monto viene de ahí. Al guardar, el aguinaldo queda cargado en su fila de la planilla.</div>
+                <details style={{marginTop:8,fontSize:11,color:"#B8B8B8",lineHeight:1.6}}>
+                  <summary style={{cursor:"pointer",color:"#B07CE0",fontWeight:700}}>ℹ️ Cómo se considera el aguinaldo en cada caso</summary>
+                  <div style={{marginTop:6}}>
+                    <div><b>Base:</b> 50 % de la mejor remuneración mensual del semestre (enero–junio para el 1.º, julio–diciembre para el 2.º), según lo cargado en la planilla anual. Se toma el mes de mayor sueldo total.</div>
+                    <div><b>Fuera de convenio / sin convenio:</b> el 50 % de la parte fuera de convenio de ese mes. Es lo que se cobra con este recibo.</div>
+                    <div><b>Con convenio:</b> el 50 % de la parte de convenio. Figura en el recibo como «Aguinaldo por convenio», pero no se paga con este recibo (se abona con su recibo oficial).</div>
+                    <div><b>Mixto (convenio + fuera de convenio):</b> el recibo muestra el aguinaldo total, el de convenio y el de fuera de convenio, y el «TOTAL SIN CONVENIO» es lo que se cobra acá.</div>
+                    <div><b>Ingresó durante el semestre:</b> se calcula proporcional a los días trabajados del semestre, según su fecha de alta.</div>
+                    <div><b>Adelantos:</b> se descuentan solos los cargados como «Aguinaldo» para ese semestre. Los adelantos de sueldo común no entran acá.</div>
+                    <div><b>Otros conceptos:</b> horas extras, comisiones o vacaciones no se suman solos: si cuentan, se cargan en el sueldo de ese mes o se corrige el monto a mano.</div>
+                    <div style={{color:"#7E7E7E"}}>Los montos se pueden corregir a mano en cualquier caso.</div>
+                  </div>
+                </details>
               </div>
             ):(form.modo==="fijo"||form.modo==="jornada")?(
               <div style={CAJA}>

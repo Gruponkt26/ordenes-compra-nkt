@@ -7526,14 +7526,14 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
       if(!mejor||cv+sn>mejor.conv+mejor.sin)mejor={mes:i,conv:cv,sin:sn};
     }
     if(!mejor)return null;
-    var d0=new Date(anio,ini,1), d1=new Date(anio,ini+6,0), totalDias=Math.round((d1-d0)/86400000)+1, factor=1, nota="";
+    var d0=new Date(anio,ini,1), d1=new Date(anio,ini+6,0), totalDias=Math.round((d1-d0)/86400000)+1, factor=1, nota="", diasTrab=totalDias;
     var alta=emp.fecha_alta?new Date(String(emp.fecha_alta).substring(0,10)+"T00:00:00"):null;
     if(alta&&!isNaN(alta.getTime())){
       if(alta>d1){factor=0;nota="Ingresó después de terminado el semestre.";}
-      else if(alta>d0){var dias=Math.round((d1-alta)/86400000)+1;factor=dias/totalDias;nota="Ingresó el "+alta.toLocaleDateString("es-AR")+": "+dias+" de "+totalDias+" días del semestre.";}
+      else if(alta>d0){var dias=Math.round((d1-alta)/86400000)+1;diasTrab=dias;factor=dias/totalDias;nota="Ingresó el "+alta.toLocaleDateString("es-AR")+": "+dias+" de "+totalDias+" días del semestre.";}
     } else nota="Sin fecha de alta cargada: se calcula el semestre completo.";
     var conv=Math.round(mejor.conv*0.5*factor), sin=Math.round(mejor.sin*0.5*factor);
-    return {mejorMes:MESES[mejor.mes],mejorConv:mejor.conv,mejorSin:mejor.sin,factor:factor,nota:nota,conv:conv,sin:sin,tipo:conv>0&&sin>0?"mixto":conv>0?"convenio":"sin_convenio",cargados:cargados};
+    return {dias:diasTrab,totalDias:totalDias,mejorMes:MESES[mejor.mes],mejorConv:mejor.conv,mejorSin:mejor.sin,factor:factor,nota:nota,conv:conv,sin:sin,tipo:conv>0&&sin>0?"mixto":conv>0?"convenio":"sin_convenio",cargados:cargados};
   }
   function formDeCalculo(c){return {tipo:c.tipo,monto_convenio:c.conv>0?String(c.conv):"",monto_sin_convenio:c.sin>0?String(c.sin):""};}
   function abrirModal(emp,mes){
@@ -7754,8 +7754,15 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
               return(
                 <div style={{fontSize:11,color:"#B8B8B8",background:"#120A1A",border:"1px solid #8B2FC944",borderRadius:8,padding:"9px 11px",marginBottom:10,lineHeight:1.55}}>
                   <div style={{fontWeight:800,color:"#B07CE0",marginBottom:3}}>🧮 Cálculo automático</div>
-                  Mejor sueldo del semestre: <b>{c.mejorMes}</b>{c.mejorConv>0?" · 📋 "+fmt(c.mejorConv):""}{c.mejorSin>0?" · 💼 "+fmt(c.mejorSin):""}<br/>
-                  Aguinaldo = 50 % de eso{c.factor<1?" × "+Math.round(c.factor*100)+" % del semestre":""}: {c.conv>0?"📋 "+fmt(c.conv)+" ":""}{c.sin>0?"💼 "+fmt(c.sin):""}
+                  {(function(){
+                    // Con las dos partes se detallan por separado; con una sola (todo fuera de convenio, o solo convenio) va un único monto, sin mencionar el convenio.
+                    var ambas=c.mejorConv>0&&c.mejorSin>0;
+                    return <div>
+                      Mejor sueldo del semestre: <b>{c.mejorMes}</b> · {ambas?"📋 "+fmt(c.mejorConv)+" · 💼 "+fmt(c.mejorSin):fmt(c.mejorConv+c.mejorSin)}<br/>
+                      Aguinaldo = 50 % de eso{c.factor<1?" × "+c.dias+"/"+c.totalDias+" días":""}: {ambas?"📋 "+fmt(c.conv)+" · 💼 "+fmt(c.sin):fmt(c.conv+c.sin)}
+                      {c.factor<1&&<div style={{marginTop:2}}>📅 Días trabajados en el semestre: <b>{c.dias} de {c.totalDias}</b></div>}
+                    </div>;
+                  })()}
                   {c.nota&&<div style={{color:"#8C8C8C"}}>{c.nota}</div>}
                   {(function(){var ad=adelantosDelPeriodo(adelantos,modalEmp.id,anio+(modalMes==="ag_jul"?"-06":"-12"),sueldos,true),t=sumaAdelantos(ad);return t>0?<div style={{color:"#D4A017",marginTop:3}}>⏳ Adelantos de este aguinaldo: <b>{fmt(t)}</b> · se descuentan al pagarlo (a cobrar {fmt(Math.max(0,c.conv+c.sin-t))}).</div>:null;})()}
                   <button onClick={function(){setModalForm(function(f){return{...f,...formDeCalculo(c)};});}} style={{marginTop:6,padding:"5px 10px",borderRadius:7,border:"1px solid #8B2FC966",background:"none",color:"#B07CE0",fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>Usar este cálculo</button>
@@ -27367,7 +27374,7 @@ function PanelRecibosFC(p){
           } else fila("Mejor sueldo del semestre ("+inf.mejor.mes+")","","",n2(inf.mejor.conv+inf.mejor.sin));
         }
         if(prop)fila("Días trabajados en el semestre"+(inf.alta?" (ingresó el "+inf.alta.toLocaleDateString("es-AR")+")":""),"",inf.dias+" de "+inf.totalDias,"");
-        var pct50="50 %"+(prop?" × "+inf.dias+"/"+inf.totalDias:"");
+        var pct50="50 % de eso"+(prop?" × "+inf.dias+"/"+inf.totalDias+" días":"");
         if(c.sueldoConv>0){
           fila("Aguinaldo por convenio ("+pct50+")","","",n2(c.sueldoConv));
           fila("Aguinaldo fuera de convenio ("+pct50+")","","",n2(c.sueldoFuera),true);

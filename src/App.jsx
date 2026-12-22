@@ -7759,7 +7759,7 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
                     var ambas=c.mejorConv>0&&c.mejorSin>0;
                     return <div>
                       Mejor sueldo del semestre: <b>{c.mejorMes}</b> · {ambas?"📋 "+fmt(c.mejorConv)+" · 💼 "+fmt(c.mejorSin):fmt(c.mejorConv+c.mejorSin)}<br/>
-                      Aguinaldo = 50 % de eso{c.factor<1?" × "+c.dias+"/"+c.totalDias+" días":""}: {ambas?"📋 "+fmt(c.conv)+" · 💼 "+fmt(c.sin):fmt(c.conv+c.sin)}
+                      Aguinaldo (50 %){c.factor<1?" × "+c.dias+"/"+c.totalDias+" días":""}: {ambas?"📋 "+fmt(c.conv)+" · 💼 "+fmt(c.sin):fmt(c.conv+c.sin)}
                       {c.factor<1&&<div style={{marginTop:2}}>📅 Días trabajados en el semestre: <b>{c.dias} de {c.totalDias}</b></div>}
                     </div>;
                   })()}
@@ -27374,7 +27374,7 @@ function PanelRecibosFC(p){
           } else fila("Mejor sueldo del semestre ("+inf.mejor.mes+")","","",n2(inf.mejor.conv+inf.mejor.sin));
         }
         if(prop)fila("Días trabajados en el semestre"+(inf.alta?" (ingresó el "+inf.alta.toLocaleDateString("es-AR")+")":""),"",inf.dias+" de "+inf.totalDias,"");
-        var pct50="50 % de eso"+(prop?" × "+inf.dias+"/"+inf.totalDias+" días":"");
+        var pct50="50 %"+(prop?" × "+inf.dias+"/"+inf.totalDias+" días":"");
         if(c.sueldoConv>0){
           fila("Aguinaldo por convenio ("+pct50+")","","",n2(c.sueldoConv));
           fila("Aguinaldo fuera de convenio ("+pct50+")","","",n2(c.sueldoFuera),true);

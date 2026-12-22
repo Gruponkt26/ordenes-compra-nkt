@@ -10098,14 +10098,17 @@ function textoMedios(item){
 // Para poder mostrarlo en la planilla anual se imputa al mes del que se va a
 // descontar — el del sueldo al que ya se aplicó, o el mes en que se dio si
 // todavía está pendiente.
-function adelantosDelPeriodo(adelantos, empleadoId, periodo, sueldos){
+// esAg: los adelantos de ese aguinaldo (período AAAA-06 o AAAA-12) en vez de los del sueldo del mes. Un aguinaldo y un sueldo de diciembre comparten
+// período, así que se distinguen por la marca «ag_» de la nota y por el concepto_extra del pago al que se aplicó el adelanto.
+function adelantosDelPeriodo(adelantos, empleadoId, periodo, sueldos, esAg){
   return (adelantos||[]).filter(function(a){
     if(a.empleado_id!==empleadoId)return false;
     if(a.aplicado&&a.sueldo_id){
       var s=(sueldos||[]).find(function(x){return String(x.id)===String(a.sueldo_id);});
-      if(s)return s.periodo===periodo;
+      if(s){ var sAg=!!(s.concepto_extra&&s.concepto_extra!=="null"); return sAg===!!esAg&&s.periodo===periodo; }
     }
     var m=/\[sueldo:((?:ag_)?\d{4}-\d{2})\]/.exec(a.notas||"");
+    if(esAg)return !!m&&m[1]==="ag_"+periodo;
     return (m?m[1]:(a.fecha||"").substring(0,7))===periodo;
   });
 }
@@ -26873,7 +26876,8 @@ function reciboCalc(f){
   // Monto fijo o por jornada: no hay valor hora ni horas, lo de afuera es directamente ese monto.
   if(f.modo==="aguinaldo"){
     sueldoFuera=r2(parseFloat(f.monto_aguinaldo)||0);
-    sueldoTotal=sueldoFuera; sueldoConv=0; horasFuera=0; vh=0; ht=0; hc=0;
+    sueldoConv=r2(parseFloat(f.monto_ag_conv)||0);   // la parte por convenio figura en el recibo, pero no se paga con este recibo
+    sueldoTotal=r2(sueldoFuera+sueldoConv); horasFuera=0; vh=0; ht=0; hc=0;
   } else if(f.modo==="fijo"||f.modo==="jornada"){
     sueldoFuera=f.modo==="fijo"?r2(parseFloat(f.monto_fijo)||0):r2((parseFloat(f.dias_trabajados)||0)*(parseFloat(f.valor_jornada)||0));
     // Convenio + monto fijo: se carga también lo que cobra por convenio, así el sueldo total es la suma de las dos partes.
@@ -26986,13 +26990,14 @@ function PanelRecibosFC(p){
     var neto=Math.max(0,c.total+descAdel);
     if(f.modo==="aguinaldo"){
       var tAg=f.ag_tipo==="ag_jul"?"ag_jul":"ag_dic";
-      if(!(neto>0))return "";
       var pa=(p.planilla||[]).find(function(x){return x.empleado_id===e.id&&parseInt(x.anio,10)===y&&x.tipo===tAg;});
-      if(pa&&Math.abs((parseFloat(pa.monto)||0)-neto)>1){
-        if(!window.confirm("La planilla anual tiene el aguinaldo de "+(tAg==="ag_jul"?"julio":"diciembre")+" "+y+" en $"+Math.round(parseFloat(pa.monto)||0).toLocaleString("es-AR")+".\n\nEl recibo da $"+Math.round(neto).toLocaleString("es-AR")+".\n\n¿Actualizo la planilla?"))return "La planilla no se tocó.";
+      var netoConv=Math.round((parseFloat(f.monto_ag_conv)||0)*100)/100, netoTot=neto+netoConv;
+      if(!(neto>0)&&!(netoConv>0))return "";
+      if(pa&&Math.abs((parseFloat(pa.monto)||0)-netoTot)>1){
+        if(!window.confirm("La planilla anual tiene el aguinaldo de "+(tAg==="ag_jul"?"julio":"diciembre")+" "+y+" en $"+Math.round(parseFloat(pa.monto)||0).toLocaleString("es-AR")+".\n\nEl recibo da $"+Math.round(netoTot).toLocaleString("es-AR")+".\n\n¿Actualizo la planilla?"))return "La planilla no se tocó.";
       }
-      p.onSavePlanilla({id:"plan_"+e.id+"_"+y+"_"+tAg,empleado_id:e.id,empleado_nombre:e.nombre,local:e.local,anio:y,mes:null,tipo:tAg,monto:neto,monto_convenio:0,monto_sin_convenio:neto});
-      return "✓ Aguinaldo de "+(tAg==="ag_jul"?"julio":"diciembre")+" "+y+" cargado en la planilla anual: $"+Math.round(neto).toLocaleString("es-AR");
+      p.onSavePlanilla({id:"plan_"+e.id+"_"+y+"_"+tAg,empleado_id:e.id,empleado_nombre:e.nombre,local:e.local,anio:y,mes:null,tipo:tAg,monto:netoTot,monto_convenio:netoConv,monto_sin_convenio:neto});
+      return "✓ Aguinaldo de "+(tAg==="ag_jul"?"julio":"diciembre")+" "+y+" cargado en la planilla anual: $"+Math.round(netoTot).toLocaleString("es-AR");
     }
     var previo=planDe(f.empleado_id,f.periodo);
     // Con monto fijo o jornada el recibo no calcula la parte de convenio: se deja la que ya tiene la planilla.
@@ -27086,8 +27091,7 @@ function PanelRecibosFC(p){
   }
   // Pone el total de adelantos en el renglón "Descuento adelanto" (si no tiene monto cargado o si se pide pisarlo).
   function conAdelanto(f,pisar){
-    if(f.modo==="aguinaldo"&&!pisar)return f;
-    var lista=f.empleado_id?adelantosDelPeriodo(p.adelantos||[],f.empleado_id,f.periodo,p.sueldos||[]):[];
+    var lista=f.empleado_id?adelantosDelPeriodo(p.adelantos||[],f.empleado_id,f.periodo,p.sueldos||[],f.modo==="aguinaldo"):[];
     var tot=sumaAdelantos(lista);
     if(!(tot>0))return f;
     // Las fechas en que se dieron los adelantos salen en el renglón, junto con el monto.
@@ -27106,8 +27110,14 @@ function PanelRecibosFC(p){
     if(pl&&(parseFloat(pl.monto_convenio)||0)>0&&(f.sueldo_convenio===""||f.sueldo_convenio===undefined))g.sueldo_convenio=String(pl.monto_convenio);
     if(f.modo==="aguinaldo"){
       var pAg=(p.planilla||[]).find(function(x){return x.empleado_id===id&&parseInt(x.anio,10)===parseInt(f.ag_anio,10)&&x.tipo===f.ag_tipo;});
-      if(pAg&&!f.monto_aguinaldo)g.monto_aguinaldo=String(pAg.monto_sin_convenio||pAg.monto||"");
-      return g;
+      if(pAg){
+        var agC=parseFloat(pAg.monto_convenio)||0, agS=parseFloat(pAg.monto_sin_convenio)||0;
+        if(!f.monto_aguinaldo)g.monto_aguinaldo=String(agS>0?agS:(agC>0?"":(pAg.monto||"")));
+        if(!f.monto_ag_conv&&agC>0)g.monto_ag_conv=String(agC);
+      }
+      // Los adelantos de ese aguinaldo se descuentan solos (los que se cargaron como «Aguinaldo» en Egresos ▸ Sueldos ▸ Adelantos).
+      g={...g,descuentos:(g.descuentos||[]).map(function(d){return /adelanto/i.test(d.concepto||"")?{...d,monto:"",fecha:""}:d;})};
+      return conAdelanto(g,true);
     }
     // Según cómo cobra (ficha): monto fijo o por jornada no usan valor hora ni horas.
     var ex=(p.datosEmp||{})[id]||{}, mod=modalidadSueldoDe(e,ex);
@@ -27255,7 +27265,12 @@ function PanelRecibosFC(p){
       }
       var per=periodoEnLetras(f.periodo).toUpperCase();
       if(f.modo==="aguinaldo"){
-        fila("Aguinaldo "+(f.ag_tipo==="ag_jul"?"1.er semestre ":"2.º semestre ")+(f.ag_anio||String(f.periodo).substring(0,4)),"","",n2(c.sueldoFuera),true);
+        var tAg="Aguinaldo "+(f.ag_tipo==="ag_jul"?"1.er semestre ":"2.º semestre ")+(f.ag_anio||String(f.periodo).substring(0,4));
+        if(c.sueldoConv>0){
+          fila(tAg+" · total","","",n2(c.sueldoTotal));
+          fila("Aguinaldo por convenio","","",n2(c.sueldoConv));
+          fila("Aguinaldo fuera de convenio","","",n2(c.sueldoFuera),true);
+        } else fila(tAg,"","",n2(c.sueldoFuera),true);
       } else if(f.modo==="fijo"||f.modo==="jornada"){
         if(f.modo==="jornada")fila("Jornadas trabajadas / Valor de la jornada","",String(parseFloat(f.dias_trabajados)||0),n2(parseFloat(f.valor_jornada)||0));
         if(f.modo==="fijo"&&c.sueldoConv>0){
@@ -27288,7 +27303,7 @@ function PanelRecibosFC(p){
       (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
       doc.setFillColor(166,166,166); doc.rect(X,y,Wd,RH,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH); y+=RH;
       doc.setFillColor(200,200,200); doc.rect(X,y,Wd,RH+0.6,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH+0.6);
-      doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text(mixtoPdf?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);
+      doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text((mixtoPdf||(f.modo==="aguinaldo"&&c.sueldoConv>0))?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);
       doc.text("$",cols[3]+1.5,y+4.2); doc.text(n2(c.total),cols[4]-1.5,y+4.2,{align:"right"});
       var yTxt=y+RH+0.6;
       // Firma del empleado, en todos los recibos.
@@ -27456,7 +27471,10 @@ function PanelRecibosFC(p){
                     <input type="number" value={form.ag_anio||""} onChange={function(e){var v=e.target.value;setForm(function(f){var g={...f,ag_anio:v,periodo:v+(f.ag_tipo==="ag_jul"?"-06":"-12")}; return f.empleado_id?aplicarEmpleado({...g,monto_aguinaldo:""},f.empleado_id):g;});}} style={INP}/>
                   </div>
                 </div>
-                {campo("Monto del aguinaldo $","monto_aguinaldo","number")}
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                  {campo("Aguinaldo por convenio $","monto_ag_conv","number")}
+                  {campo("Aguinaldo fuera de convenio $","monto_aguinaldo","number")}
+                </div>
                 <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:6,lineHeight:1.5}}>Si la planilla anual ya tiene el aguinaldo de ese empleado, el monto viene de ahí. Al guardar, el aguinaldo queda cargado en su fila de la planilla.</div>
               </div>
             ):(form.modo==="fijo"||form.modo==="jornada")?(

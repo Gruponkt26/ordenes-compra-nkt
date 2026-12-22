@@ -7513,6 +7513,29 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
     })||null;
   }
 
+  // Aguinaldo = 50 % de la mejor remuneración mensual del semestre (la de la planilla, con y sin convenio por separado),
+  // proporcional a los días trabajados del semestre si el ingreso fue después de que empezó (fecha de alta del empleado).
+  function calcAguinaldo(emp,tipoAg){
+    var ini=tipoAg==="ag_jul"?0:6, mejor=null, cargados=0;
+    for(var i=ini;i<ini+6;i++){
+      var pl=getPlan(emp.id,i); if(!pl)continue;
+      var cv=parseFloat(pl.monto_convenio)||0, sn=parseFloat(pl.monto_sin_convenio)||0;
+      if(cv+sn<=0)sn=parseFloat(pl.monto)||0;
+      if(cv+sn<=0)continue;
+      cargados++;
+      if(!mejor||cv+sn>mejor.conv+mejor.sin)mejor={mes:i,conv:cv,sin:sn};
+    }
+    if(!mejor)return null;
+    var d0=new Date(anio,ini,1), d1=new Date(anio,ini+6,0), totalDias=Math.round((d1-d0)/86400000)+1, factor=1, nota="";
+    var alta=emp.fecha_alta?new Date(String(emp.fecha_alta).substring(0,10)+"T00:00:00"):null;
+    if(alta&&!isNaN(alta.getTime())){
+      if(alta>d1){factor=0;nota="Ingresó después de terminado el semestre.";}
+      else if(alta>d0){var dias=Math.round((d1-alta)/86400000)+1;factor=dias/totalDias;nota="Ingresó el "+alta.toLocaleDateString("es-AR")+": "+dias+" de "+totalDias+" días del semestre.";}
+    } else nota="Sin fecha de alta cargada: se calcula el semestre completo.";
+    var conv=Math.round(mejor.conv*0.5*factor), sin=Math.round(mejor.sin*0.5*factor);
+    return {mejorMes:MESES[mejor.mes],mejorConv:mejor.conv,mejorSin:mejor.sin,factor:factor,nota:nota,conv:conv,sin:sin,tipo:conv>0&&sin>0?"mixto":conv>0?"convenio":"sin_convenio",cargados:cargados};
+  }
+  function formDeCalculo(c){return {tipo:c.tipo,monto_convenio:c.conv>0?String(c.conv):"",monto_sin_convenio:c.sin>0?String(c.sin):""};}
   function abrirModal(emp,mes){
     var esAguinaldo=mes==="ag_jul"||mes==="ag_dic";
     var plan=getPlan(emp.id,mes);
@@ -7523,7 +7546,8 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
       else if(plan.monto_convenio>0)tipo="convenio";
       setModalForm({tipo,monto_convenio:String(plan.monto_convenio||""),monto_sin_convenio:String(plan.monto_sin_convenio||plan.monto||""),esAguinaldo});
     } else {
-      setModalForm({tipo:"sin_convenio",monto_convenio:"",monto_sin_convenio:"",esAguinaldo});
+      var calc=esAguinaldo?calcAguinaldo(emp,mes):null;
+      setModalForm(calc?{...formDeCalculo(calc),esAguinaldo}:{tipo:"sin_convenio",monto_convenio:"",monto_sin_convenio:"",esAguinaldo});
     }
     setShowModal(true);
   }
@@ -7708,6 +7732,18 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
             <div style={{fontSize:10,color:"#8C8C8C",marginBottom:14}}>
               {modalMes==="ag_jul"?"🎁 Aguinaldo Julio "+anio:modalMes==="ag_dic"?"🎁 Aguinaldo Diciembre "+anio:MESES[modalMes]+" "+anio}
             </div>
+            {(modalMes==="ag_jul"||modalMes==="ag_dic")&&(function(){
+              var c=calcAguinaldo(modalEmp,modalMes);
+              if(!c)return <div style={{fontSize:11,color:"#E07B00",background:"#1A1000",border:"1px solid #E07B0033",borderRadius:8,padding:"8px 10px",marginBottom:10,lineHeight:1.5}}>🧮 Para calcularlo solo, cargá primero los sueldos de los meses del semestre en la planilla.</div>;
+              return(
+                <div style={{fontSize:11,color:"#B8B8B8",background:"#120A1A",border:"1px solid #8B2FC944",borderRadius:8,padding:"9px 11px",marginBottom:10,lineHeight:1.55}}>
+                  <div style={{fontWeight:800,color:"#B07CE0",marginBottom:3}}>🧮 Cálculo automático</div>
+                  Mejor sueldo del semestre: <b>{c.mejorMes}</b>{c.mejorConv>0?" · 📋 "+fmt(c.mejorConv):""}{c.mejorSin>0?" · 💼 "+fmt(c.mejorSin):""}<br/>
+                  Aguinaldo = 50 % de eso{c.factor<1?" × "+Math.round(c.factor*100)+" % del semestre":""}: {c.conv>0?"📋 "+fmt(c.conv)+" ":""}{c.sin>0?"💼 "+fmt(c.sin):""}
+                  {c.nota&&<div style={{color:"#8C8C8C"}}>{c.nota}</div>}
+                  <button onClick={function(){setModalForm(function(f){return{...f,...formDeCalculo(c)};});}} style={{marginTop:6,padding:"5px 10px",borderRadius:7,border:"1px solid #8B2FC966",background:"none",color:"#B07CE0",fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>Usar este cálculo</button>
+                </div>);
+            })()}
             <div style={{display:"flex",gap:6,marginBottom:12}}>
               {[["convenio","📋 Convenio"],["sin_convenio","💼 Sin conv."],["mixto","📋+💼 Mixto"]].map(function(t){return(
                 <button key={t[0]} onClick={function(){setModalForm(function(f){return{...f,tipo:t[0]};});}} style={{flex:1,padding:"7px 4px",borderRadius:8,border:"2px solid "+(modalForm.tipo===t[0]?"#4CAF50":"#2A2A2A"),background:modalForm.tipo===t[0]?"#4CAF5022":"#0F0F0F",color:modalForm.tipo===t[0]?"#4CAF50":"#8C8C8C",fontSize:10,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>

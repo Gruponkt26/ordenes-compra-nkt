@@ -7683,10 +7683,26 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
                       var agPlan=(planilla||[]).find(function(x){return x.empleado_id===emp.id&&x.anio===anio&&x.tipo===tipo;});
                       var agTot=agPlan?(parseFloat(agPlan.monto)||0):0;
                       if(agTot)anualTotal+=agTot;
+                      // Adelantos de ese aguinaldo (los cargados como «Aguinaldo»): bajan lo que falta pagar, igual que en los meses.
+                      var perAg=anio+(tipo==="ag_jul"?"-06":"-12");
+                      var agPago=(sueldos||[]).find(function(x){return x.empleado_id===emp.id&&x.periodo===perAg&&x.concepto_extra===tipo;});
+                      var agAdel=adelantosDelPeriodo(adelantos,emp.id,perAg,sueldos,true), agAdelTot=sumaAdelantos(agAdel);
+                      anualAdel+=agAdelTot;
+                      var agFalta=faltaPagarSueldo(agTot,agAdel,agPago);
                       return(
                         <td key={tipo} onClick={function(){abrirModal(emp,tipo);}} style={{padding:"3px",textAlign:"center",cursor:"pointer",background:agTot>0?"#1A0A2A":"transparent",borderRadius:3,border:agTot>0?"1px solid #8B2FC933":"none"}}>
                           {agTot>0?(
-                            <div style={{fontSize:9,fontWeight:700,color:"#8B2FC9"}}>${Math.round(agTot/1000)}k</div>
+                            <div>
+                              <div style={{fontSize:9,fontWeight:700,color:"#8B2FC9"}}>${Math.round(agTot/1000)}k</div>
+                              {agAdelTot>0&&<div style={{fontSize:7,color:"#D4A017",fontWeight:700}}>⏳−{Math.round(agAdelTot/1000)}k</div>}
+                              {agTot>0&&agFalta>0&&(agAdelTot>0||(agPago&&agPago.estado==="parcial"))&&<div style={{fontSize:7,color:"#E07B00"}}>falta {Math.round(agFalta/1000)}k</div>}
+                              {agPago&&<div style={{fontSize:7,color:"#8B2FC9"}}>{agPago.estado==="pagado"?"✅":agPago.estado==="parcial"?"🔸":"⏳"}</div>}
+                            </div>
+                          ):agAdelTot>0?(
+                            <div>
+                              <div style={{fontSize:9,fontWeight:700,color:"#D4A017"}}>⏳{Math.round(agAdelTot/1000)}k</div>
+                              <div style={{fontSize:7,color:"#7E7E7E"}}>adelanto</div>
+                            </div>
                           ):(
                             <div style={{color:"#1A1A1A",fontSize:14}}>+</div>
                           )}
@@ -7741,6 +7757,7 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
                   Mejor sueldo del semestre: <b>{c.mejorMes}</b>{c.mejorConv>0?" · 📋 "+fmt(c.mejorConv):""}{c.mejorSin>0?" · 💼 "+fmt(c.mejorSin):""}<br/>
                   Aguinaldo = 50 % de eso{c.factor<1?" × "+Math.round(c.factor*100)+" % del semestre":""}: {c.conv>0?"📋 "+fmt(c.conv)+" ":""}{c.sin>0?"💼 "+fmt(c.sin):""}
                   {c.nota&&<div style={{color:"#8C8C8C"}}>{c.nota}</div>}
+                  {(function(){var ad=adelantosDelPeriodo(adelantos,modalEmp.id,anio+(modalMes==="ag_jul"?"-06":"-12"),sueldos,true),t=sumaAdelantos(ad);return t>0?<div style={{color:"#D4A017",marginTop:3}}>⏳ Adelantos de este aguinaldo: <b>{fmt(t)}</b> · se descuentan al pagarlo (a cobrar {fmt(Math.max(0,c.conv+c.sin-t))}).</div>:null;})()}
                   <button onClick={function(){setModalForm(function(f){return{...f,...formDeCalculo(c)};});}} style={{marginTop:6,padding:"5px 10px",borderRadius:7,border:"1px solid #8B2FC966",background:"none",color:"#B07CE0",fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>Usar este cálculo</button>
                 </div>);
             })()}

@@ -27049,6 +27049,26 @@ function PanelRecibosFC(p){
     var q=String(periodo||"").split("-"), y=parseInt(q[0],10), m=parseInt(q[1],10)-1;
     return (p.planilla||[]).find(function(x){return x.empleado_id===empId&&!x.tipo_ag&&parseInt(x.mes,10)===m&&parseInt(x.anio,10)===y&&x.tipo!=="ag_jul"&&x.tipo!=="ag_dic";})||null;
   }
+  // De dónde sale un aguinaldo: el mejor sueldo mensual del semestre (el mes de mayor total en la planilla anual, con su parte por convenio y su parte
+  // fuera de convenio) y, si ingresó durante el semestre, cuántos días trabajó del total. Es lo que se detalla en el recibo.
+  function infoAguinaldo(f){
+    if(!f||f.modo!=="aguinaldo"||!f.empleado_id)return null;
+    var emp=empleadosTodos.find(function(x){return x.id===f.empleado_id;}); if(!emp)return null;
+    var y=parseInt(f.ag_anio,10)||parseInt(String(f.periodo).substring(0,4),10), ini=f.ag_tipo==="ag_jul"?0:6, mejor=null;
+    var MN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+    for(var i=ini;i<ini+6;i++){
+      var pl=planDe(emp.id,y+"-"+String(i+1).padStart(2,"0")); if(!pl)continue;
+      var cv=parseFloat(pl.monto_convenio)||0, sn=parseFloat(pl.monto_sin_convenio)||0;
+      if(cv+sn<=0)sn=parseFloat(pl.monto)||0;
+      if(cv+sn<=0)continue;
+      if(!mejor||cv+sn>mejor.conv+mejor.sin)mejor={mes:MN[i],conv:cv,sin:sn};
+    }
+    var d0=new Date(y,ini,1), d1=new Date(y,ini+6,0), totalDias=Math.round((d1-d0)/86400000)+1, dias=totalDias;
+    var alta=emp.fecha_alta?new Date(String(emp.fecha_alta).substring(0,10)+"T00:00:00"):null;
+    if(alta&&!isNaN(alta.getTime())&&alta>d0)dias=alta>d1?0:Math.round((d1-alta)/86400000)+1;
+    if(!mejor&&dias===totalDias)return null;
+    return {mejor:mejor,dias:dias,totalDias:totalDias,proporcional:dias<totalDias,alta:alta&&!isNaN(alta.getTime())?alta:null};
+  }
   // Pasa el recibo a la planilla: lo fuera de convenio y lo de convenio de ese empleado en ese mes.
   function sincronizarPlanilla(f){
     if(!p.onSavePlanilla||!f.empleado_id)return "";
@@ -27336,11 +27356,18 @@ function PanelRecibosFC(p){
       var per=periodoEnLetras(f.periodo).toUpperCase();
       if(f.modo==="aguinaldo"){
         var tAg="Aguinaldo "+(f.ag_tipo==="ag_jul"?"1.er semestre ":"2.º semestre ")+(f.ag_anio||String(f.periodo).substring(0,4));
+        var inf=infoAguinaldo(f), prop=inf&&inf.proporcional;
+        fila(tAg,"","","",true);
+        if(inf&&inf.mejor){
+          if(inf.mejor.conv>0)fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · por convenio","","",n2(inf.mejor.conv));
+          if(inf.mejor.sin>0)fila("Mejor sueldo del semestre ("+inf.mejor.mes+") · fuera de convenio","","",n2(inf.mejor.sin));
+        }
+        if(prop)fila("Días trabajados en el semestre"+(inf.alta?" (ingresó el "+inf.alta.toLocaleDateString("es-AR")+")":""),"",inf.dias+" de "+inf.totalDias,"");
+        var pct50="50 %"+(prop?" × "+inf.dias+"/"+inf.totalDias:"");
         if(c.sueldoConv>0){
-          fila(tAg+" · total","","",n2(c.sueldoTotal));
-          fila("Aguinaldo por convenio","","",n2(c.sueldoConv));
-          fila("Aguinaldo fuera de convenio","","",n2(c.sueldoFuera),true);
-        } else fila(tAg,"","",n2(c.sueldoFuera),true);
+          fila("Aguinaldo por convenio ("+pct50+")","","",n2(c.sueldoConv));
+          fila("Aguinaldo fuera de convenio ("+pct50+")","","",n2(c.sueldoFuera),true);
+        } else fila("Aguinaldo ("+pct50+")","","",n2(c.sueldoFuera),true);
       } else if(f.modo==="fijo"||f.modo==="jornada"){
         if(f.modo==="jornada")fila("Jornadas trabajadas / Valor de la jornada","",String(parseFloat(f.dias_trabajados)||0),n2(parseFloat(f.valor_jornada)||0));
         if(f.modo==="fijo"&&c.sueldoConv>0){
@@ -27362,7 +27389,7 @@ function PanelRecibosFC(p){
       }
       // Otros conceptos: salen siempre, estén completos o no ese mes (en blanco figuran con "-"), así todos los recibos tienen las mismas filas.
       var mixtoPdf=esMixtoRecibo(f);
-      RECIBO_CONCEPTOS.forEach(function(cc){
+      if(f.modo!=="aguinaldo")RECIBO_CONCEPTOS.forEach(function(cc){
         if(mixtoPdf&&CONCEPTOS_NO_MIXTO.indexOf(cc[0])!==-1)return;
         var ex=((f.extras||{})[cc[0]])||{}, dias=parseFloat(ex.dias)||0, mon=parseFloat(ex.monto)||0;
         var lab=cc[1];
@@ -27370,7 +27397,7 @@ function PanelRecibosFC(p){
         if(cc[0]==="vacaciones"&&dias>=7)lab+=" · "+textoSemanas(dias);
         fila(lab,ex.fechas||"-",dias>0?String(dias):"-",cc[2]?(mon>0?n2(mon):"-"):"");
       });
-      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
+      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; if(f.modo==="aguinaldo"&&!(m>0&&/adelanto/i.test(d.concepto||"")))return; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
       doc.setFillColor(166,166,166); doc.rect(X,y,Wd,RH,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH); y+=RH;
       doc.setFillColor(200,200,200); doc.rect(X,y,Wd,RH+0.6,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH+0.6);
       doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text((mixtoPdf||(f.modo==="aguinaldo"&&c.sueldoConv>0))?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);
@@ -27551,6 +27578,14 @@ function PanelRecibosFC(p){
                   {campo("Aguinaldo por convenio $","monto_ag_conv","number")}
                   {campo("Aguinaldo fuera de convenio $","monto_aguinaldo","number")}
                 </div>
+                {(function(){
+                  var inf=infoAguinaldo(form); if(!inf)return form.empleado_id?<div style={{fontSize:10.5,color:"#E07B00",marginTop:6}}>No hay sueldos cargados en la planilla anual para este semestre: el recibo saldrá sin el detalle del mejor sueldo.</div>:null;
+                  return <div style={{fontSize:11,color:"#B8B8B8",marginTop:8,lineHeight:1.6,background:"#120A1A",border:"1px solid #8B2FC944",borderRadius:8,padding:"8px 10px"}}>
+                    {inf.mejor&&<div>🧮 Mejor sueldo del semestre (<b>{inf.mejor.mes}</b>): {inf.mejor.conv>0?"📋 "+$(inf.mejor.conv)+" ":""}{inf.mejor.sin>0?"💼 "+$(inf.mejor.sin):""}</div>}
+                    {inf.proporcional&&<div>📅 Días trabajados en el semestre: <b>{inf.dias} de {inf.totalDias}</b>{inf.alta?" (ingresó el "+inf.alta.toLocaleDateString("es-AR")+")":""}</div>}
+                    <div style={{color:"#7E7E7E"}}>Esto es lo que se detalla en el recibo, además de los adelantos de aguinaldo si hay.</div>
+                  </div>;
+                })()}
                 <div style={{fontSize:10.5,color:"#7E7E7E",marginTop:6,lineHeight:1.5}}>Si la planilla anual ya tiene el aguinaldo de ese empleado, el monto viene de ahí. Al guardar, el aguinaldo queda cargado en su fila de la planilla.</div>
                 <details style={{marginTop:8,fontSize:11,color:"#B8B8B8",lineHeight:1.6}}>
                   <summary style={{cursor:"pointer",color:"#B07CE0",fontWeight:700}}>ℹ️ Cómo se considera el aguinaldo en cada caso</summary>

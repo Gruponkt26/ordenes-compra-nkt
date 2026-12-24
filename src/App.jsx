@@ -21400,6 +21400,9 @@ var DEUDA_PROV={saldos:[],provs:[],fechas:{}}, GUARDAR_DEUDA_FECHA=function(){};
 // «Pagar» desde Dependencias ▸ Proveedores: lleva a Compras ▸ Proveedores ▸ cuenta corriente con el pago listo para completar.
 var PAGAR_PROV_PEDIDO=null, IR_A_PAGAR_PROV=function(){};
 var PLANES_AG={}, GUARDAR_PLAN_AG=function(){}, BORRAR_PLAN_AG=function(){};
+// Datos bancarios cargados por los empleados: {empleadoId: {cbu,alias,...}} y una función para reflejar un guardado sin recargar la app.
+var DATOS_BANC={}, ACTUALIZAR_DATOS_BANC=function(){}, IR_A_MI_FICHA=function(){};
+function tieneDatosBancarios(d){ return !!(d&&(d.cbu||d.alias)); }
 // Número de orden de compra de cada egreso: {idEgreso:"1234"}. Va aparte (pauta oc_egreso) para no tocar la tabla de gastos.
 var OC_EGRESOS={};
 // Papelera de vencimientos: lo que se borra desde Vencimientos o Deuda queda guardado (pauta venc_papelera) para poder restaurarlo.
@@ -26607,7 +26610,7 @@ function DatosBancariosEmpleado(p){
     if(sec.cbu||sec.alias)obj.sec=sec;
     setGuardando(true);
     fetch(SURL+"/rest/v1/pautas",{method:"POST",headers:{...SH,"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:id,ambito:"datos_bancarios",texto:JSON.stringify(obj),usuario:p.usuario||"",created_at:ahora,updated_at:ahora})})
-      .then(function(r){ if(!r.ok)throw new Error("x"); setDato(obj); setEdit(null); })
+      .then(function(r){ if(!r.ok)throw new Error("x"); setDato(obj); setEdit(null); ACTUALIZAR_DATOS_BANC({id:id,ambito:"datos_bancarios",texto:JSON.stringify(obj),usuario:p.usuario||"",created_at:ahora,updated_at:ahora}); })
       .catch(function(){ alert("No se pudieron guardar los datos bancarios. Probá de nuevo."); })
       .then(function(){ setGuardando(false); });
   }
@@ -26659,6 +26662,43 @@ function DatosBancariosEmpleado(p){
           <button onClick={guardar} disabled={guardando} style={{flex:1,padding:"10px",borderRadius:8,border:"none",background:"#4CAF50",color:"#0A0A0A",fontWeight:800,fontSize:13,cursor:"pointer",opacity:guardando?0.6:1}}>{guardando?"Guardando…":"💾 Guardar"}</button>
           <button onClick={function(){setEdit(null);}} style={{padding:"10px 16px",borderRadius:8,border:"1px solid #333",background:"none",color:"#888",cursor:"pointer"}}>Cancelar</button>
         </div>
+      </div>}
+    </div>
+  );
+}
+// Cartel para quien todavía no cargó sus datos bancarios: aparece al entrar y se va solo cuando los completa. "Más tarde" lo esconde por hoy.
+function AvisoDatosBancarios(p){
+  var emp=p.emp;
+  var clave="nkt_aviso_bancarios_"+(emp?emp.id:"");
+  var [oculto,setOculto]=useState(function(){ try{ return window.localStorage.getItem(clave)===fechaLocal(); }catch(e){ return false; } });
+  if(!emp||emp.activo===false||oculto||tieneDatosBancarios(DATOS_BANC[emp.id]))return null;
+  return(
+    <div style={{position:"fixed",left:10,right:10,bottom:76,zIndex:60,maxWidth:520,margin:"0 auto",background:"#0F1A12",border:"1px solid #4CAF5088",borderRadius:14,padding:"12px 14px",boxShadow:"0 6px 24px rgba(0,0,0,.6)",fontFamily:"'Inter',sans-serif"}}>
+      <div style={{fontSize:13,fontWeight:800,color:"#F0EDE8"}}>🏦 Completá tus datos bancarios</div>
+      <div style={{fontSize:11.5,color:"#B8B8B8",marginTop:3,lineHeight:1.5}}>Agregamos un lugar en tu ficha para cargar tu CBU/CVU y alias, así administración sabe dónde depositarte. Te lleva un minuto.</div>
+      <div style={{display:"flex",gap:8,marginTop:9}}>
+        <button onClick={function(){IR_A_MI_FICHA();}} style={{flex:1,padding:"9px",borderRadius:9,border:"none",background:"#4CAF50",color:"#0A0A0A",fontWeight:800,fontSize:12.5,cursor:"pointer"}}>Completar ahora</button>
+        <button onClick={function(){ try{window.localStorage.setItem(clave,fechaLocal());}catch(e){} setOculto(true); }} style={{padding:"9px 14px",borderRadius:9,border:"1px solid #333",background:"none",color:"#8C8C8C",fontSize:12,cursor:"pointer"}}>Más tarde</button>
+      </div>
+    </div>
+  );
+}
+// Para administración: quién ya cargó sus datos bancarios y a quién le falta.
+function ResumenDatosBancarios(p){
+  var activos=(p.empleados||[]).filter(function(e){return e.activo!==false;});
+  var [abierto,setAbierto]=useState(false);
+  if(!activos.length)return null;
+  var faltan=activos.filter(function(e){return !tieneDatosBancarios(DATOS_BANC[e.id]);});
+  var ok=activos.length-faltan.length, col=faltan.length?"#D4A017":"#3A7D44";
+  return(
+    <div style={{background:"#0F0F0F",border:"1px solid "+col+"55",borderRadius:10,padding:"10px 14px",marginBottom:8}}>
+      <div onClick={function(){setAbierto(!abierto);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",cursor:"pointer",gap:8}}>
+        <div style={{fontSize:12.5,fontWeight:700,color:"#F0EDE8"}}>🏦 Datos bancarios: <span style={{color:col}}>{ok} de {activos.length}</span> completaron</div>
+        <span style={{fontSize:11,color:"#7E7E7E"}}>{faltan.length?(abierto?"ocultar":"ver quién falta"):"✅"}</span>
+      </div>
+      {abierto&&faltan.length>0&&<div style={{marginTop:8,fontSize:12,color:"#B8B8B8",lineHeight:1.7}}>
+        Les falta: {faltan.map(function(e){return e.nombre;}).join(" · ")}
+        <div style={{fontSize:10.5,color:"#6E6E6E",marginTop:4}}>Les aparece un cartel al entrar a la app hasta que lo completen. Para avisarles ya, mandales un mensaje en el chat «Todos».</div>
       </div>}
     </div>
   );
@@ -27181,7 +27221,7 @@ function PanelRecibosFC(p){
     var c=reciboCalc(f), q=String(f.periodo).split("-"), y=parseInt(q[0],10), m=parseInt(q[1],10)-1;
     // Lo que figura en la planilla es el sueldo: lo del recibo más vacaciones y feriados, menos consumo y presentismo. El descuento por adelanto no se
     // resta porque los adelantos ya se descuentan al pagar el sueldo (si no, se descontarían dos veces).
-    var descAdel=(f.descuentos||[]).reduce(function(a,d){return /adelanto/i.test(d.concepto||"")?a+(parseFloat(d.monto)||0):a;},0);
+    var descAdel=(f.descuentos||[]).reduce(function(a,d){return (/adelanto/i.test(d.concepto||"")||(f.modo==="aguinaldo"&&/a cuenta/i.test(d.concepto||"")))?a+(parseFloat(d.monto)||0):a;},0);
     var neto=Math.max(0,c.total+descAdel);
     if(f.modo==="aguinaldo"){
       var tAg=f.ag_tipo==="ag_jul"?"ag_jul":"ag_dic";
@@ -27285,7 +27325,25 @@ function PanelRecibosFC(p){
     return sumaAdelantos(adelantosDelPeriodo(p.adelantos||[],empId,periodo,p.sueldos||[]));
   }
   // Pone el total de adelantos en el renglón "Descuento adelanto" (si no tiene monto cargado o si se pide pisarlo).
+  // Aguinaldo pagado en partes: lo que ya se abonó en Egresos ▸ Sueldos (pago parcial) se descuenta solo, para que el recibo muestre lo que falta.
+  // Si ya está pagado completo no se descuenta: ahí el recibo es la constancia del pago total.
+  function conPagoACuenta(f,pisar){
+    if(f.modo!=="aguinaldo"||!f.empleado_id)return f;
+    var per=(f.ag_anio||String(f.periodo).substring(0,4))+(f.ag_tipo==="ag_jul"?"-06":"-12");
+    var rec=(p.sueldos||[]).find(function(x){return x.empleado_id===f.empleado_id&&x.concepto_extra===f.ag_tipo&&String(x.periodo)===per&&x.estado==="parcial";});
+    var abon=rec?(parseFloat(rec.monto_parcial)||0):0;
+    if(!(abon>0))return f;
+    var fe=String(rec.fecha_pago||"").substring(0,10), fecha=fe?fe.substring(8,10)+"/"+fe.substring(5,7):"";
+    var ds=(f.descuentos||[]).slice(), i=ds.findIndex(function(d){return /a cuenta/i.test(d.concepto||"");});
+    if(i===-1)ds.push({concepto:"Pago a cuenta ya abonado",monto:String(Math.round(abon*100)/100),fecha:fecha});
+    else if(pisar||!(parseFloat(ds[i].monto)>0))ds[i]={...ds[i],monto:String(Math.round(abon*100)/100),fecha:fecha};
+    else return f;
+    return {...f,descuentos:ds};
+  }
   function conAdelanto(f,pisar){
+    return conPagoACuenta(conAdelantoBase(f,pisar),pisar);
+  }
+  function conAdelantoBase(f,pisar){
     var lista=f.empleado_id?adelantosDelPeriodo(p.adelantos||[],f.empleado_id,f.periodo,p.sueldos||[],f.modo==="aguinaldo"):[];
     var tot=sumaAdelantos(lista);
     if(!(tot>0))return f;
@@ -27311,7 +27369,7 @@ function PanelRecibosFC(p){
         if(!f.monto_ag_conv&&agC>0)g.monto_ag_conv=String(agC);
       }
       // Los adelantos de ese aguinaldo se descuentan solos (los que se cargaron como «Aguinaldo» en Egresos ▸ Sueldos ▸ Adelantos).
-      g={...g,descuentos:(g.descuentos||[]).map(function(d){return /adelanto/i.test(d.concepto||"")?{...d,monto:"",fecha:""}:d;})};
+      g={...g,descuentos:(g.descuentos||[]).filter(function(d){return !/a cuenta/i.test(d.concepto||"");}).map(function(d){return /adelanto/i.test(d.concepto||"")?{...d,monto:"",fecha:""}:d;})};
       return conAdelanto(g,true);
     }
     // Según cómo cobra (ficha): monto fijo o por jornada no usan valor hora ni horas.
@@ -27506,7 +27564,7 @@ function PanelRecibosFC(p){
         if(cc[0]==="vacaciones"&&dias>=7)lab+=" · "+textoSemanas(dias);
         fila(lab,ex.fechas||"-",dias>0?String(dias):"-",cc[2]?(mon>0?n2(mon):"-"):"");
       });
-      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; if(f.modo==="aguinaldo"&&!(m>0&&/adelanto/i.test(d.concepto||"")))return; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
+      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; if(f.modo==="aguinaldo"&&!(m>0&&/adelanto|a cuenta/i.test(d.concepto||"")))return; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
       doc.setFillColor(166,166,166); doc.rect(X,y,Wd,RH,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH); y+=RH;
       doc.setFillColor(200,200,200); doc.rect(X,y,Wd,RH+0.6,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH+0.6);
       doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text((mixtoPdf||(f.modo==="aguinaldo"&&c.sueldoConv>0))?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);
@@ -28385,6 +28443,7 @@ function PanelSueldos(p){
       {/* TAB EMPLEADOS */}
       {tab==="empleados"&&(
         <div style={{display:"flex",flexDirection:"column",gap:6}}>
+          <ResumenDatosBancarios empleados={empleadosFiltro}/>
           {empleadosFiltro.filter(function(e){return e.activo!==false;}).length===0&&<div style={{textAlign:"center",padding:"30px 0",color:"#6E6E6E"}}>Sin empleados activos. Agregá uno con el botón +</div>}
           {empleadosFiltro.filter(function(e){return e.activo!==false;}).map(function(emp){
             var loc=getLocal(emp.local);
@@ -32329,6 +32388,14 @@ export default function App() {
     try{ planesAg[x.id]=JSON.parse(x.texto||"{}"); }catch(e){}
   });
   PLANES_AG=planesAg;
+  var datosBanc={};
+  pautas.forEach(function(x){
+    if(x.ambito!=="datos_bancarios")return;
+    try{ datosBanc[String(x.id).replace(/^bancarios_/,"")]=JSON.parse(x.texto||"{}"); }catch(e){}
+  });
+  DATOS_BANC=datosBanc;
+  ACTUALIZAR_DATOS_BANC=function(fila){ setPautas(function(prev){return [fila].concat((prev||[]).filter(function(x){return x.id!==fila.id;}));}); };
+  IR_A_MI_FICHA=function(){ limpiarTabs(); setModulo("compras"); setSubCompras("mificha"); };
   var fechasDeuda={};
   pautas.forEach(function(x){
     if(x.ambito!=="deuda_prov_fecha")return;
@@ -34337,6 +34404,7 @@ export default function App() {
         onDeleteUser={function(id){sbDeleteUsuario(id);setUsers(function(prev){return prev.filter(function(x){return x.id!==id;});});}}/>}
       <ChatEquipo cu={cu} users={users}/>
       <NovedadesApp cu={cu}/>
+      {subCompras!=="mificha"&&<AvisoDatosBancarios emp={empleadoDe(cu)}/>}
     </div>
   );
 }

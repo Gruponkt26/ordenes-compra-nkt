@@ -27221,7 +27221,7 @@ function PanelRecibosFC(p){
     var c=reciboCalc(f), q=String(f.periodo).split("-"), y=parseInt(q[0],10), m=parseInt(q[1],10)-1;
     // Lo que figura en la planilla es el sueldo: lo del recibo más vacaciones y feriados, menos consumo y presentismo. El descuento por adelanto no se
     // resta porque los adelantos ya se descuentan al pagar el sueldo (si no, se descontarían dos veces).
-    var descAdel=(f.descuentos||[]).reduce(function(a,d){return /adelanto/i.test(d.concepto||"")?a+(parseFloat(d.monto)||0):a;},0);
+    var descAdel=(f.descuentos||[]).reduce(function(a,d){return (/adelanto/i.test(d.concepto||"")||(f.modo==="aguinaldo"&&/a cuenta/i.test(d.concepto||"")))?a+(parseFloat(d.monto)||0):a;},0);
     var neto=Math.max(0,c.total+descAdel);
     if(f.modo==="aguinaldo"){
       var tAg=f.ag_tipo==="ag_jul"?"ag_jul":"ag_dic";
@@ -27325,7 +27325,25 @@ function PanelRecibosFC(p){
     return sumaAdelantos(adelantosDelPeriodo(p.adelantos||[],empId,periodo,p.sueldos||[]));
   }
   // Pone el total de adelantos en el renglón "Descuento adelanto" (si no tiene monto cargado o si se pide pisarlo).
+  // Aguinaldo pagado en partes: lo que ya se abonó en Egresos ▸ Sueldos (pago parcial) se descuenta solo, para que el recibo muestre lo que falta.
+  // Si ya está pagado completo no se descuenta: ahí el recibo es la constancia del pago total.
+  function conPagoACuenta(f,pisar){
+    if(f.modo!=="aguinaldo"||!f.empleado_id)return f;
+    var per=(f.ag_anio||String(f.periodo).substring(0,4))+(f.ag_tipo==="ag_jul"?"-06":"-12");
+    var rec=(p.sueldos||[]).find(function(x){return x.empleado_id===f.empleado_id&&x.concepto_extra===f.ag_tipo&&String(x.periodo)===per&&x.estado==="parcial";});
+    var abon=rec?(parseFloat(rec.monto_parcial)||0):0;
+    if(!(abon>0))return f;
+    var fe=String(rec.fecha_pago||"").substring(0,10), fecha=fe?fe.substring(8,10)+"/"+fe.substring(5,7):"";
+    var ds=(f.descuentos||[]).slice(), i=ds.findIndex(function(d){return /a cuenta/i.test(d.concepto||"");});
+    if(i===-1)ds.push({concepto:"Pago a cuenta ya abonado",monto:String(Math.round(abon*100)/100),fecha:fecha});
+    else if(pisar||!(parseFloat(ds[i].monto)>0))ds[i]={...ds[i],monto:String(Math.round(abon*100)/100),fecha:fecha};
+    else return f;
+    return {...f,descuentos:ds};
+  }
   function conAdelanto(f,pisar){
+    return conPagoACuenta(conAdelantoBase(f,pisar),pisar);
+  }
+  function conAdelantoBase(f,pisar){
     var lista=f.empleado_id?adelantosDelPeriodo(p.adelantos||[],f.empleado_id,f.periodo,p.sueldos||[],f.modo==="aguinaldo"):[];
     var tot=sumaAdelantos(lista);
     if(!(tot>0))return f;
@@ -27351,7 +27369,7 @@ function PanelRecibosFC(p){
         if(!f.monto_ag_conv&&agC>0)g.monto_ag_conv=String(agC);
       }
       // Los adelantos de ese aguinaldo se descuentan solos (los que se cargaron como «Aguinaldo» en Egresos ▸ Sueldos ▸ Adelantos).
-      g={...g,descuentos:(g.descuentos||[]).map(function(d){return /adelanto/i.test(d.concepto||"")?{...d,monto:"",fecha:""}:d;})};
+      g={...g,descuentos:(g.descuentos||[]).filter(function(d){return !/a cuenta/i.test(d.concepto||"");}).map(function(d){return /adelanto/i.test(d.concepto||"")?{...d,monto:"",fecha:""}:d;})};
       return conAdelanto(g,true);
     }
     // Según cómo cobra (ficha): monto fijo o por jornada no usan valor hora ni horas.
@@ -27546,7 +27564,7 @@ function PanelRecibosFC(p){
         if(cc[0]==="vacaciones"&&dias>=7)lab+=" · "+textoSemanas(dias);
         fila(lab,ex.fechas||"-",dias>0?String(dias):"-",cc[2]?(mon>0?n2(mon):"-"):"");
       });
-      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; if(f.modo==="aguinaldo"&&!(m>0&&/adelanto/i.test(d.concepto||"")))return; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
+      (f.descuentos||[]).forEach(function(d){ if(mixtoPdf&&/presentismo/i.test(d.concepto||""))return; var m=parseFloat(d.monto)||0; if(f.modo==="aguinaldo"&&!(m>0&&/adelanto|a cuenta/i.test(d.concepto||"")))return; fila(d.concepto,d.fecha||"-",m?"":"-",m?n2(m):"-"); });
       doc.setFillColor(166,166,166); doc.rect(X,y,Wd,RH,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH); y+=RH;
       doc.setFillColor(200,200,200); doc.rect(X,y,Wd,RH+0.6,"F"); doc.setDrawColor(150); doc.rect(X,y,Wd,RH+0.6);
       doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.text((mixtoPdf||(f.modo==="aguinaldo"&&c.sueldoConv>0))?"TOTAL SIN CONVENIO:":"TOTAL A COBRAR:",X+22,y+4.2);

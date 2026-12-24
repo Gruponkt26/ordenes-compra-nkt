@@ -26569,6 +26569,72 @@ function MisDatosPersonales(p){
   );
 }
 // Lo que cobró cada empleado, mes por mes, para que lo vea en su propia ficha: solo los pagos y adelantos de ese empleado.
+// Datos bancarios para cobrar (CBU/CVU y alias): los completa cada empleado en su ficha y administración los ve (y puede corregirlos).
+// Se guardan como una pauta por empleado (ámbito "datos_bancarios", id "bancarios_<empleado>").
+function DatosBancariosEmpleado(p){
+  var emp=p.emp, admin=!!p.admin;
+  var [dato,setDato]=useState(undefined);   // undefined = cargando, null = sin datos
+  var [edit,setEdit]=useState(null);
+  var [guardando,setGuardando]=useState(false);
+  var [copiado,setCopiado]=useState("");
+  var id="bancarios_"+emp.id;
+  useEffect(function(){
+    setDato(undefined);
+    fetch(SURL+"/rest/v1/pautas?id=eq."+encodeURIComponent(id)+"&limit=1",{headers:SH})
+      .then(function(r){return r.json();}).then(function(d){
+        var x=null; try{ x=Array.isArray(d)&&d[0]?JSON.parse(d[0].texto):null; }catch(e){}
+        setDato(x);
+      }).catch(function(){ setDato(null); });
+  },[emp.id]);
+  var CAJA={background:"#0A0A0A",border:"1px solid #161616",borderRadius:12,padding:"12px 14px",marginBottom:10};
+  var TIT={fontSize:9.5,color:"#4CAF50",textTransform:"uppercase",letterSpacing:1.2,marginBottom:7,fontWeight:700};
+  var LB={display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4};
+  var INP={width:"100%",boxSizing:"border-box",padding:"9px 11px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13};
+  function guardar(){
+    var e=edit||{}, cbu=String(e.cbu||"").replace(/\s|-/g,""), alias=String(e.alias||"").trim();
+    if(!cbu&&!alias){ alert("Cargá al menos el CBU/CVU o el alias."); return; }
+    if(cbu&&!/^\d{22}$/.test(cbu)){ alert("El CBU o CVU tiene 22 números. Revisá que no falte ni sobre ninguno."); return; }
+    if(alias&&!/^[A-Za-z0-9.\-]{6,20}$/.test(alias)){ alert("El alias tiene entre 6 y 20 caracteres: letras, números, puntos o guiones, sin espacios."); return; }
+    var ahora=new Date().toISOString();
+    var obj={cbu:cbu,alias:alias,banco:String(e.banco||"").trim(),titular:String(e.titular||"").trim(),empleado_id:emp.id,cargado_por:p.usuario||"",actualizado:ahora};
+    setGuardando(true);
+    fetch(SURL+"/rest/v1/pautas",{method:"POST",headers:{...SH,"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:id,ambito:"datos_bancarios",texto:JSON.stringify(obj),usuario:p.usuario||"",created_at:ahora,updated_at:ahora})})
+      .then(function(r){ if(!r.ok)throw new Error("x"); setDato(obj); setEdit(null); })
+      .catch(function(){ alert("No se pudieron guardar los datos bancarios. Probá de nuevo."); })
+      .then(function(){ setGuardando(false); });
+  }
+  function copiar(txt,k){ try{ navigator.clipboard.writeText(txt); setCopiado(k); setTimeout(function(){setCopiado("");},1500); }catch(e){} }
+  var fila=function(rot,val,k){ return val?<div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",padding:"4px 0",fontSize:12.5}}>
+    <span style={{color:"#7E7E7E"}}>{rot}</span>
+    <span style={{color:"#F0EDE8",fontWeight:600,wordBreak:"break-all",textAlign:"right"}}>{val}{admin&&(k==="cbu"||k==="alias")&&<button onClick={function(){copiar(val,k);}} style={{marginLeft:8,padding:"2px 8px",borderRadius:6,border:"1px solid #2A2A2A",background:"none",color:copiado===k?"#4CAF50":"#8C8C8C",fontSize:10.5,cursor:"pointer"}}>{copiado===k?"✓ copiado":"copiar"}</button>}</span>
+  </div>:null; };
+  return(
+    <div style={CAJA}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:edit?8:0}}>
+        <div style={{...TIT,marginBottom:0}}>🏦 Datos bancarios <span style={{color:"#6E6E6E",textTransform:"none",letterSpacing:0,fontWeight:400}}>· para cobrar</span></div>
+        {!edit&&dato!==undefined&&<button onClick={function(){setEdit({cbu:(dato&&dato.cbu)||"",alias:(dato&&dato.alias)||"",banco:(dato&&dato.banco)||"",titular:(dato&&dato.titular)||emp.nombre||""});}} style={{padding:"4px 11px",borderRadius:8,border:"1px solid #4CAF5066",background:"none",color:"#4CAF50",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{dato?"Editar":"Completar"}</button>}
+      </div>
+      {dato===undefined&&<div style={{fontSize:11.5,color:"#7E7E7E",marginTop:6}}>Cargando…</div>}
+      {dato===null&&!edit&&<div style={{fontSize:12,color:"#D4A017",marginTop:6}}>{admin?"Todavía no cargó sus datos bancarios.":"Todavía no cargaste tus datos bancarios. Completalos para que administración sepa dónde depositarte."}</div>}
+      {dato&&!edit&&<div style={{marginTop:6}}>
+        {fila("Titular",dato.titular)}{fila("Banco / billetera",dato.banco)}{fila("CBU / CVU",dato.cbu,"cbu")}{fila("Alias",dato.alias,"alias")}
+        {dato.actualizado&&<div style={{fontSize:10,color:"#6E6E6E",marginTop:4}}>Actualizado el {fmtDate(String(dato.actualizado).substring(0,10))}</div>}
+      </div>}
+      {edit&&<div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
+          <div><label style={LB}>Titular de la cuenta</label><input value={edit.titular} onChange={function(e){var v=e.target.value;setEdit(function(x){return {...x,titular:v};});}} style={INP}/></div>
+          <div><label style={LB}>Banco o billetera</label><input value={edit.banco} onChange={function(e){var v=e.target.value;setEdit(function(x){return {...x,banco:v};});}} placeholder="Ej: Galicia, Mercado Pago" style={INP}/></div>
+        </div>
+        <div style={{marginBottom:8}}><label style={LB}>CBU o CVU (22 números)</label><input inputMode="numeric" value={edit.cbu} onChange={function(e){var v=e.target.value.replace(/[^\d\s-]/g,"");setEdit(function(x){return {...x,cbu:v};});}} placeholder="0000000000000000000000" style={INP}/></div>
+        <div style={{marginBottom:10}}><label style={LB}>Alias</label><input value={edit.alias} onChange={function(e){var v=e.target.value.replace(/\s/g,"");setEdit(function(x){return {...x,alias:v};});}} placeholder="nombre.apellido.mp" style={INP}/></div>
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={guardar} disabled={guardando} style={{flex:1,padding:"10px",borderRadius:8,border:"none",background:"#4CAF50",color:"#0A0A0A",fontWeight:800,fontSize:13,cursor:"pointer",opacity:guardando?0.6:1}}>{guardando?"Guardando…":"💾 Guardar"}</button>
+          <button onClick={function(){setEdit(null);}} style={{padding:"10px 16px",borderRadius:8,border:"1px solid #333",background:"none",color:"#888",cursor:"pointer"}}>Cancelar</button>
+        </div>
+      </div>}
+    </div>
+  );
+}
 function MisPagosEmpleado(p){
   var emp=p.emp; if(!emp)return null;
   var hoyY=String(new Date().getFullYear());
@@ -26718,6 +26784,7 @@ function FichaLaboral(p){
       </div>
 
       {!admin&&<MisPagosEmpleado emp={emp} sueldos={p.sueldos} adelantos={p.adelantos}/>}
+      <DatosBancariosEmpleado emp={emp} admin={admin} usuario={p.usuario}/>
       <div style={CAJA}>
         <div style={TIT}>Antigüedad</div>
         <div style={{fontSize:12.5,color:"#D8D8D8"}}>

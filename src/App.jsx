@@ -7804,7 +7804,7 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
 // ─── PANEL EGRESOS SUELDOS ────────────────────────────────────────────────────
 function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuario, onSaveSueldo, onSaveEgresoSueldo, onDeleteSueldo, p}){
   var hoy=new Date().toISOString().split("T")[0];
-  var mesCurrent="2026-07";
+  var mesCurrent=(function(){var h=new Date();return h.getFullYear()+"-"+String(h.getMonth()+1).padStart(2,"0");})();
   var [mesFiltro,setMesFiltro]=useState(mesCurrent);
   var [localFiltro,setLocalFiltro]=useState("all");
   var [showModal,setShowModal]=useState(false);
@@ -7943,9 +7943,12 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
   },0);
 
   // Meses disponibles desde planilla
+  // Las filas de aguinaldo traen mes "ag_jul"/"ag_dic" (no es un número): se ubican en julio y diciembre, que es donde se pagan.
   var mesesDisp=[...new Set((planillaSueldos||[]).map(function(pl){
-    var m=parseInt(pl.mes)+1;return pl.anio+"-"+(m<10?"0"+m:String(m));
-  }))].sort().reverse();
+    var m=pl.tipo==="ag_jul"?7:pl.tipo==="ag_dic"?12:parseInt(pl.mes)+1;
+    if(!(m>=1&&m<=12)||!pl.anio)return null;
+    return pl.anio+"-"+(m<10?"0"+m:String(m));
+  }).filter(Boolean))].sort().reverse();
   if(mesesDisp.indexOf(mesCurrent)===-1)mesesDisp.unshift(mesCurrent);
 
   function abrirModal(pl){

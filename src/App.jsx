@@ -26591,12 +26591,20 @@ function DatosBancariosEmpleado(p){
   var LB={display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4};
   var INP={width:"100%",boxSizing:"border-box",padding:"9px 11px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13};
   function guardar(){
-    var e=edit||{}, cbu=String(e.cbu||"").replace(/\s|-/g,""), alias=String(e.alias||"").trim();
-    if(!cbu&&!alias){ alert("Cargá al menos el CBU/CVU o el alias."); return; }
-    if(cbu&&!/^\d{22}$/.test(cbu)){ alert("El CBU o CVU tiene 22 números. Revisá que no falte ni sobre ninguno."); return; }
-    if(alias&&!/^[A-Za-z0-9.\-]{6,20}$/.test(alias)){ alert("El alias tiene entre 6 y 20 caracteres: letras, números, puntos o guiones, sin espacios."); return; }
+    var e=edit||{};
+    // Valida y limpia una cuenta (principal o secundaria); devuelve null si hay un error ya avisado, o {} si está vacía.
+    function limpiar(c,nombre,obligatoria){
+      var cbu=String(c.cbu||"").replace(/\s|-/g,""), alias=String(c.alias||"").trim();
+      if(!cbu&&!alias){ if(obligatoria){ alert("Cargá al menos el CBU/CVU o el alias de la "+nombre+"."); return null; } return {}; }
+      if(cbu&&!/^\d{22}$/.test(cbu)){ alert("El CBU o CVU de la "+nombre+" tiene 22 números. Revisá que no falte ni sobre ninguno."); return null; }
+      if(alias&&!/^[A-Za-z0-9.\-]{6,20}$/.test(alias)){ alert("El alias de la "+nombre+" tiene entre 6 y 20 caracteres: letras, números, puntos o guiones, sin espacios."); return null; }
+      return {cbu:cbu,alias:alias,banco:String(c.banco||"").trim(),titular:String(c.titular||"").trim()};
+    }
+    var pri=limpiar(e,"cuenta principal",true); if(!pri)return;
+    var sec=limpiar(e.sec||{},"cuenta secundaria",false); if(!sec)return;
     var ahora=new Date().toISOString();
-    var obj={cbu:cbu,alias:alias,banco:String(e.banco||"").trim(),titular:String(e.titular||"").trim(),empleado_id:emp.id,cargado_por:p.usuario||"",actualizado:ahora};
+    var obj={...pri,empleado_id:emp.id,cargado_por:p.usuario||"",actualizado:ahora};
+    if(sec.cbu||sec.alias)obj.sec=sec;
     setGuardando(true);
     fetch(SURL+"/rest/v1/pautas",{method:"POST",headers:{...SH,"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:id,ambito:"datos_bancarios",texto:JSON.stringify(obj),usuario:p.usuario||"",created_at:ahora,updated_at:ahora})})
       .then(function(r){ if(!r.ok)throw new Error("x"); setDato(obj); setEdit(null); })
@@ -26606,27 +26614,47 @@ function DatosBancariosEmpleado(p){
   function copiar(txt,k){ try{ navigator.clipboard.writeText(txt); setCopiado(k); setTimeout(function(){setCopiado("");},1500); }catch(e){} }
   var fila=function(rot,val,k){ return val?<div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",padding:"4px 0",fontSize:12.5}}>
     <span style={{color:"#7E7E7E"}}>{rot}</span>
-    <span style={{color:"#F0EDE8",fontWeight:600,wordBreak:"break-all",textAlign:"right"}}>{val}{admin&&(k==="cbu"||k==="alias")&&<button onClick={function(){copiar(val,k);}} style={{marginLeft:8,padding:"2px 8px",borderRadius:6,border:"1px solid #2A2A2A",background:"none",color:copiado===k?"#4CAF50":"#8C8C8C",fontSize:10.5,cursor:"pointer"}}>{copiado===k?"✓ copiado":"copiar"}</button>}</span>
+    <span style={{color:"#F0EDE8",fontWeight:600,wordBreak:"break-all",textAlign:"right"}}>{val}{admin&&(k==="cbu"||k==="alias"||k==="cbu2"||k==="alias2")&&<button onClick={function(){copiar(val,k);}} style={{marginLeft:8,padding:"2px 8px",borderRadius:6,border:"1px solid #2A2A2A",background:"none",color:copiado===k?"#4CAF50":"#8C8C8C",fontSize:10.5,cursor:"pointer"}}>{copiado===k?"✓ copiado":"copiar"}</button>}</span>
   </div>:null; };
   return(
     <div style={CAJA}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:edit?8:0}}>
         <div style={{...TIT,marginBottom:0}}>🏦 Datos bancarios <span style={{color:"#6E6E6E",textTransform:"none",letterSpacing:0,fontWeight:400}}>· para cobrar</span></div>
-        {!edit&&dato!==undefined&&<button onClick={function(){setEdit({cbu:(dato&&dato.cbu)||"",alias:(dato&&dato.alias)||"",banco:(dato&&dato.banco)||"",titular:(dato&&dato.titular)||emp.nombre||""});}} style={{padding:"4px 11px",borderRadius:8,border:"1px solid #4CAF5066",background:"none",color:"#4CAF50",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{dato?"Editar":"Completar"}</button>}
+        {!edit&&dato!==undefined&&<button onClick={function(){var sc=(dato&&dato.sec)||{}; setEdit({cbu:(dato&&dato.cbu)||"",alias:(dato&&dato.alias)||"",banco:(dato&&dato.banco)||"",titular:(dato&&dato.titular)||emp.nombre||"",sec:{cbu:sc.cbu||"",alias:sc.alias||"",banco:sc.banco||"",titular:sc.titular||(dato&&dato.titular)||emp.nombre||""}});}} style={{padding:"4px 11px",borderRadius:8,border:"1px solid #4CAF5066",background:"none",color:"#4CAF50",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{dato?"Editar":"Completar"}</button>}
       </div>
       {dato===undefined&&<div style={{fontSize:11.5,color:"#7E7E7E",marginTop:6}}>Cargando…</div>}
       {dato===null&&!edit&&<div style={{fontSize:12,color:"#D4A017",marginTop:6}}>{admin?"Todavía no cargó sus datos bancarios.":"Todavía no cargaste tus datos bancarios. Completalos para que administración sepa dónde depositarte."}</div>}
       {dato&&!edit&&<div style={{marginTop:6}}>
+        {dato.sec&&<div style={{fontSize:10,color:"#4CAF50",textTransform:"uppercase",letterSpacing:1,fontWeight:700,marginBottom:2}}>Principal</div>}
         {fila("Titular",dato.titular)}{fila("Banco / billetera",dato.banco)}{fila("CBU / CVU",dato.cbu,"cbu")}{fila("Alias",dato.alias,"alias")}
+        {dato.sec&&<div style={{borderTop:"1px solid #1A1A1A",marginTop:8,paddingTop:8}}>
+          <div style={{fontSize:10,color:"#D4A017",textTransform:"uppercase",letterSpacing:1,fontWeight:700,marginBottom:2}}>Secundaria</div>
+          {fila("Titular",dato.sec.titular)}{fila("Banco / billetera",dato.sec.banco)}{fila("CBU / CVU",dato.sec.cbu,"cbu2")}{fila("Alias",dato.sec.alias,"alias2")}
+        </div>}
         {dato.actualizado&&<div style={{fontSize:10,color:"#6E6E6E",marginTop:4}}>Actualizado el {fmtDate(String(dato.actualizado).substring(0,10))}</div>}
       </div>}
       {edit&&<div>
+        <div style={{fontSize:10,color:"#4CAF50",textTransform:"uppercase",letterSpacing:1,fontWeight:700,marginBottom:6}}>Cuenta principal</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
           <div><label style={LB}>Titular de la cuenta</label><input value={edit.titular} onChange={function(e){var v=e.target.value;setEdit(function(x){return {...x,titular:v};});}} style={INP}/></div>
           <div><label style={LB}>Banco o billetera</label><input value={edit.banco} onChange={function(e){var v=e.target.value;setEdit(function(x){return {...x,banco:v};});}} placeholder="Ej: Galicia, Mercado Pago" style={INP}/></div>
         </div>
         <div style={{marginBottom:8}}><label style={LB}>CBU o CVU (22 números)</label><input inputMode="numeric" value={edit.cbu} onChange={function(e){var v=e.target.value.replace(/[^\d\s-]/g,"");setEdit(function(x){return {...x,cbu:v};});}} placeholder="0000000000000000000000" style={INP}/></div>
         <div style={{marginBottom:10}}><label style={LB}>Alias</label><input value={edit.alias} onChange={function(e){var v=e.target.value.replace(/\s/g,"");setEdit(function(x){return {...x,alias:v};});}} placeholder="nombre.apellido.mp" style={INP}/></div>
+        <div style={{borderTop:"1px solid #1A1A1A",paddingTop:10,marginBottom:10}}>
+          <div style={{fontSize:10,color:"#D4A017",textTransform:"uppercase",letterSpacing:1,fontWeight:700,marginBottom:2}}>Cuenta secundaria <span style={{color:"#6E6E6E",textTransform:"none",letterSpacing:0,fontWeight:400}}>· opcional, por si se puede depositar en otra entidad</span></div>
+          {(function(){
+            var sc=edit.sec||{}; function setS(k,v){ setEdit(function(x){return {...x,sec:{...(x.sec||{}),[k]:v}};}); }
+            return <div style={{marginTop:8}}>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
+                <div><label style={LB}>Titular</label><input value={sc.titular||""} onChange={function(e){setS("titular",e.target.value);}} style={INP}/></div>
+                <div><label style={LB}>Banco o billetera</label><input value={sc.banco||""} onChange={function(e){setS("banco",e.target.value);}} placeholder="Ej: Mercado Pago" style={INP}/></div>
+              </div>
+              <div style={{marginBottom:8}}><label style={LB}>CBU o CVU (22 números)</label><input inputMode="numeric" value={sc.cbu||""} onChange={function(e){setS("cbu",e.target.value.replace(/[^\d\s-]/g,""));}} placeholder="0000000000000000000000" style={INP}/></div>
+              <div><label style={LB}>Alias</label><input value={sc.alias||""} onChange={function(e){setS("alias",e.target.value.replace(/\s/g,""));}} placeholder="nombre.apellido.mp" style={INP}/></div>
+            </div>;
+          })()}
+        </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={guardar} disabled={guardando} style={{flex:1,padding:"10px",borderRadius:8,border:"none",background:"#4CAF50",color:"#0A0A0A",fontWeight:800,fontSize:13,cursor:"pointer",opacity:guardando?0.6:1}}>{guardando?"Guardando…":"💾 Guardar"}</button>
           <button onClick={function(){setEdit(null);}} style={{padding:"10px 16px",borderRadius:8,border:"1px solid #333",background:"none",color:"#888",cursor:"pointer"}}>Cancelar</button>

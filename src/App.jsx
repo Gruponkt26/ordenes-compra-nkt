@@ -511,7 +511,7 @@ async function sbLoadPautas() {
   try {
     // Sin los mensajes del chat, las opiniones de clientes ni las suscripciones de avisos: son muchas filas
     // y, como la base devuelve como máximo 1000, desplazarían a las pautas y créditos más viejos.
-    var r = await fetch(SURL + "/rest/v1/pautas?or=(ambito.is.null,ambito.not.in.(chat_todos,chat_priv_sofia_oficina,chat_visto,chat_push_ok,push_sub,opinion,justif_falta,obs_empleado,datos_emp,novedades_vistas,acceso))&order=created_at.desc", { headers: SH });
+    var r = await fetch(SURL + "/rest/v1/pautas?or=(ambito.is.null,ambito.not.in.(chat_todos,chat_priv_sofia_oficina,chat_visto,chat_push_ok,push_sub,opinion,justif_falta,obs_empleado,datos_emp,novedades_vistas,acceso,aviso_todos))&order=created_at.desc", { headers: SH });
     var d = await r.json();
     if(Array.isArray(d))return d;
     // Si el filtro no lo entendió la base, se vuelve a la lista completa de antes: nunca queda vacía.
@@ -877,6 +877,115 @@ function numeroWsp(num){
   if(d.indexOf("54")===0)return d;
   d=d.replace(/^0+/,"").replace(/^(\d{2,4})15(\d{6,8})$/,"$1$2");   // saca el 0 de la zona y el 15
   return "549"+d;
+}
+// ─── AVISO A TODOS ────────────────────────────────────────────────────────────
+// Administración escribe un aviso: le llega como notificación al celular a quien tenga los avisos activados y, además, a todos les
+// aparece un cartel al entrar a la app hasta que lo marcan como leído. Es una pauta por aviso (ámbito "aviso_todos").
+function cargarAvisosTodos(){
+  return fetch(SURL+"/rest/v1/pautas?ambito=eq.aviso_todos&order=created_at.desc&limit=30",{headers:SH})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      return (Array.isArray(d)?d:[]).map(function(x){ var o=null; try{ o=JSON.parse(x.texto); }catch(e){} return o?{...o,id:x.id,usuario:x.usuario,created_at:x.created_at}:null; }).filter(Boolean);
+    }).catch(function(){ return []; });
+}
+function BotonAvisoTodos(p){
+  var [abierto,setAbierto]=useState(false);
+  var [titulo,setTitulo]=useState("");
+  var [texto,setTexto]=useState("");
+  var [enviando,setEnviando]=useState(false);
+  var [resultado,setResultado]=useState("");
+  var [lista,setLista]=useState(null);
+  function recargar(){ cargarAvisosTodos().then(setLista); }
+  useEffect(function(){ if(abierto){ setResultado(""); recargar(); } },[abierto]);
+  var INPW={padding:"9px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"};
+  function enviar(){
+    var t=titulo.trim(), x=texto.trim();
+    if(!t||!x){ alert("Poné un título y el texto del aviso."); return; }
+    if(!window.confirm("¿Mandar este aviso a todos los colaboradores?\n\n"+t+"\n"+x))return;
+    setEnviando(true); setResultado("");
+    var ahora=new Date().toISOString(), id="aviso_"+Date.now();
+    var fila={id:id,ambito:"aviso_todos",texto:JSON.stringify({titulo:t,texto:x,autor:p.usuario||""}),usuario:p.login||p.usuario||"",created_at:ahora,updated_at:ahora};
+    fetch(SURL+"/rest/v1/pautas",{method:"POST",headers:{...SH,"Prefer":"return=minimal"},body:JSON.stringify(fila)})
+      .then(function(r){ if(!r.ok)throw new Error("guardar"); return fetch("/api/push-aviso",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})}).then(function(r2){return r2.json().catch(function(){return {};});}).catch(function(){return {error:"sin conexión con el servicio de avisos"};}); })
+      .then(function(j){
+        setTitulo(""); setTexto(""); recargar();
+        setResultado(j&&typeof j.enviados==="number"?("✅ Aviso publicado. Llegó como notificación a "+j.enviados+" celular"+(j.enviados===1?"":"es")+". Todos lo ven además como cartel al entrar a la app."):("✅ Aviso publicado: todos lo ven como cartel al entrar a la app. Las notificaciones al celular no salieron"+(j&&j.error?" ("+j.error+")":"")+"."));
+      })
+      .catch(function(){ alert("No se pudo guardar el aviso. Probá de nuevo."); })
+      .then(function(){ setEnviando(false); });
+  }
+  function borrar(id){
+    if(!window.confirm("¿Borrar este aviso? Deja de mostrarse a quien todavía no lo leyó."))return;
+    fetch(SURL+"/rest/v1/pautas?id=eq."+encodeURIComponent(id),{method:"DELETE",headers:SH}).then(recargar);
+  }
+  return(
+    <div style={{marginBottom:12,textAlign:"right"}}>
+      <button onClick={function(){setAbierto(true);}} style={{padding:"7px 13px",borderRadius:8,border:"1px solid #D4A01766",background:"#D4A01715",color:"#D4A017",fontFamily:"'Inter',sans-serif",fontSize:12,fontWeight:700,cursor:"pointer"}}>📢 Aviso a todos</button>
+      {abierto&&(
+        <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"#000000CC",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16,textAlign:"left"}}>
+          <div style={{background:"#111",borderRadius:14,padding:18,width:"100%",maxWidth:440,maxHeight:"90vh",overflowY:"auto",border:"1px solid #D4A01744",fontFamily:"'Inter',sans-serif"}}>
+            <div style={{fontSize:14,fontWeight:800,color:"#F0EDE8",marginBottom:2}}>📢 Aviso a todos</div>
+            <div style={{fontSize:11,color:"#8C8C8C",marginBottom:12,lineHeight:1.5}}>Le llega como notificación al celular a quien tenga los avisos activados, y a todos les aparece un cartel al entrar a la app hasta que lo marquen como leído.</div>
+            <label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4}}>Título</label>
+            <input value={titulo} maxLength={80} onChange={function(e){setTitulo(e.target.value);}} placeholder="Ej: Nuevo: datos bancarios en tu ficha" style={{...INPW,marginBottom:10}}/>
+            <label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:4}}>Mensaje</label>
+            <textarea value={texto} maxLength={600} onChange={function(e){setTexto(e.target.value);}} rows={5} placeholder="Ej: Entrá a Mi ficha y cargá tu CBU o CVU y tu alias para que podamos depositarte." style={{...INPW,resize:"vertical",marginBottom:10}}/>
+            {resultado&&<div style={{fontSize:11.5,color:"#7CC98A",marginBottom:10,lineHeight:1.5}}>{resultado}</div>}
+            <div style={{display:"flex",gap:8,marginBottom:14}}>
+              <button onClick={function(){setAbierto(false);}} style={{flex:1,padding:"10px",borderRadius:8,border:"1px solid #2A2A2A",background:"none",color:"#8C8C8C",fontFamily:"'Inter',sans-serif",fontSize:13,cursor:"pointer"}}>Cerrar</button>
+              <button onClick={enviar} disabled={enviando} style={{flex:2,padding:"10px",borderRadius:8,border:"none",background:"#D4A017",color:"#000",fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:800,cursor:"pointer",opacity:enviando?0.6:1}}>{enviando?"Enviando…":"📢 Enviar a todos"}</button>
+            </div>
+            {lista&&lista.length>0&&<div>
+              <div style={{fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:6}}>Avisos anteriores</div>
+              {lista.slice(0,8).map(function(a){return(
+                <div key={a.id} style={{background:"#0C0C0C",border:"1px solid #171717",borderRadius:9,padding:"7px 10px",marginBottom:5,display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}>
+                  <div style={{minWidth:0}}>
+                    <div style={{fontSize:12,fontWeight:700,color:"#F0EDE8"}}>{a.titulo}</div>
+                    <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.4}}>{a.texto}</div>
+                    <div style={{fontSize:9.5,color:"#6E6E6E",marginTop:2}}>{fmtDate(String(a.created_at||"").substring(0,10))}{a.autor?" · "+a.autor:""}</div>
+                  </div>
+                  <button onClick={function(){borrar(a.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:13}}>🗑️</button>
+                </div>);})}
+            </div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+// Cartel de aviso para cada colaborador: el aviso más nuevo que todavía no leyó (de los últimos 30 días). Se revisa al entrar y cada 3 minutos.
+function AvisoTodosCartel(p){
+  var cu=p.cu, usuario=String((cu&&cu.usuario)||"").toLowerCase();
+  var [avisos,setAvisos]=useState([]);
+  var [leidos,setLeidos]=useState(function(){ try{ return JSON.parse(window.localStorage.getItem("nkt_avisos_leidos_"+usuario)||"[]"); }catch(e){ return []; } });
+  useEffect(function(){
+    if(!usuario)return;
+    var vivo=true;
+    function cargar(){ cargarAvisosTodos().then(function(l){ if(vivo)setAvisos(l); }); }
+    cargar();
+    var t=setInterval(cargar,180000);
+    return function(){ vivo=false; clearInterval(t); };
+  },[usuario]);
+  if(!usuario)return null;
+  var limite=Date.now()-30*86400000;
+  var pend=avisos.filter(function(a){return leidos.indexOf(a.id)===-1&&String(a.usuario||"").toLowerCase()!==usuario&&new Date(a.created_at).getTime()>limite;});
+  if(!pend.length)return null;
+  var a=pend[0];
+  function marcar(){
+    var n=leidos.concat([a.id]).slice(-60);
+    try{ window.localStorage.setItem("nkt_avisos_leidos_"+usuario,JSON.stringify(n)); }catch(e){}
+    setLeidos(n);
+  }
+  return(
+    <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"#000000BB",zIndex:1200,display:"flex",alignItems:"center",justifyContent:"center",padding:18,fontFamily:"'Inter',sans-serif"}}>
+      <div style={{background:"#14110A",border:"1px solid #D4A01788",borderRadius:16,padding:"20px 18px",width:"100%",maxWidth:380,boxShadow:"0 10px 40px rgba(0,0,0,.7)"}}>
+        <div style={{fontSize:11,color:"#D4A017",fontWeight:800,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>📢 Aviso{pend.length>1?" · "+pend.length+" sin leer":""}</div>
+        <div style={{fontSize:17,fontWeight:800,color:"#F0EDE8",marginBottom:8,lineHeight:1.3}}>{a.titulo}</div>
+        <div style={{fontSize:13.5,color:"#D8D8D8",lineHeight:1.6,whiteSpace:"pre-wrap",marginBottom:16}}>{a.texto}</div>
+        <button onClick={marcar} style={{width:"100%",padding:"12px",borderRadius:10,border:"none",background:"#D4A017",color:"#000",fontWeight:800,fontSize:14,cursor:"pointer"}}>Entendido</button>
+      </div>
+    </div>
+  );
 }
 function BotonEnviarApp(p){
   var [abierto,setAbierto]=useState(false);
@@ -33223,7 +33332,7 @@ export default function App() {
                   </button>
                 );})}
               </div>
-              <div style={{textAlign:"center"}}><BotonEnviarApp empleados={empleados}/></div>
+              <div style={{textAlign:"center"}}><BotonAvisoTodos usuario={cu.nombre} login={cu.usuario}/><BotonEnviarApp empleados={empleados}/></div>
             </div>
           )}
 
@@ -34406,6 +34515,7 @@ export default function App() {
       <ChatEquipo cu={cu} users={users}/>
       <NovedadesApp cu={cu}/>
       {subCompras!=="mificha"&&<AvisoDatosBancarios emp={empleadoDe(cu)}/>}
+      <AvisoTodosCartel cu={cu}/>
     </div>
   );
 }

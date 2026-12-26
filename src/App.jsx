@@ -12036,14 +12036,20 @@ function PanelEgresos(p){
                       {abierto&&(
                         <div style={{background:"#080808",borderRadius:7,padding:"8px",margin:"4px 0"}}>
                           {itemsAg.length>0?itemsAg.map(function(g){return(
-                            <div key={g.id} style={{display:"flex",justifyContent:"space-between",padding:"3px 0",borderBottom:"1px solid #0A0A0A",fontSize:10}}>
-                              <span style={{color:"#888"}}>{g.concepto}</span>
-                              <span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(g.monto)}</span>
+                            <div key={g.id} style={{padding:"3px 0",borderBottom:"1px solid #0A0A0A",fontSize:10}}>
+                              <div style={{display:"flex",justifyContent:"space-between"}}>
+                                <span style={{color:"#888"}}>{g.concepto}{g.fecha?" · "+fmtDate(g.fecha):""}</span>
+                                <span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(g.monto)}</span>
+                              </div>
+                              <div style={{fontSize:9,color:"#7E7E7E",paddingLeft:2}}>💳 {textoMediosPago(g.pagos,g.forma_pago,g.monto)}</div>
                             </div>
                           );}):itemsAgSueldos.map(function(s){return(
-                            <div key={s.id} style={{display:"flex",justifyContent:"space-between",padding:"3px 0",borderBottom:"1px solid #0A0A0A",fontSize:10}}>
-                              <span style={{color:"#888"}}>{s.empleado_nombre}</span>
-                              <span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(s.estado==="parcial"?s.monto_parcial:s.monto)}</span>
+                            <div key={s.id} style={{padding:"3px 0",borderBottom:"1px solid #0A0A0A",fontSize:10}}>
+                              <div style={{display:"flex",justifyContent:"space-between"}}>
+                                <span style={{color:"#888"}}>{s.empleado_nombre}{s.estado==="parcial"?" · parcial":""}</span>
+                                <span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(s.estado==="parcial"?s.monto_parcial:s.monto)}</span>
+                              </div>
+                              <div style={{fontSize:9,color:"#7E7E7E",paddingLeft:2}}>💳 {textoMediosPago(s.pagos,s.medio_pago||s.forma_pago,s.estado==="parcial"?s.monto_parcial:s.monto)}</div>
                             </div>
                           );})}
                         </div>

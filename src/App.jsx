@@ -25882,22 +25882,45 @@ function PanelResultados(p){
                   {formAjuste&&formAjuste.local===l.id&&(function(){
                     var act=d.dispEfectivo||0, m=parseFloat(formAjuste.monto), hayM=!isNaN(m);
                     var delta=!hayM?0:formAjuste.modo==="dejar"?m-act:formAjuste.modo==="sumar"?Math.abs(m):-Math.abs(m);
+                    // Mover plata a la Caja mayor de otro local: se resta acá y se suma allá (dos ajustes enlazados).
+                    var esMover=formAjuste.modo==="mover";
+                    var destinos=LOCALES.filter(function(x){return CAJA_MAYOR_POR_LOCAL[x.id]&&x.id!==l.id;});
+                    var destSel=destinos.find(function(x){return x.id===formAjuste.destino;})||destinos[0]||null;
                     return(
                       <div style={{background:"#14110A",border:"1px solid #C9A22755",borderRadius:9,padding:"10px",marginBottom:8}}>
                         <select value={formAjuste.modo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,modo:v};});}} style={{...INP,marginBottom:6}}>
                           <option value="dejar">🎯 Dejar la Caja mayor en un monto</option>
                           <option value="sumar">➕ Sumar plata a la Caja mayor</option>
                           <option value="restar">➖ Restar plata de la Caja mayor</option>
+                          <option value="mover">🔁 Mover plata a otra Caja mayor</option>
                         </select>
+                        {esMover&&<div style={{marginBottom:6}}>
+                          <label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:3}}>Pasarla a</label>
+                          <select value={destSel?destSel.id:""} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,destino:v};});}} style={INP}>
+                            {destinos.map(function(x){return <option key={x.id} value={x.id}>{x.emoji} {CAJA_MAYOR_POR_LOCAL[x.id]}</option>;})}
+                          </select>
+                        </div>}
                         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:6}}>
                           <input type="date" value={formAjuste.fecha} min={mesFiltro+"-01"} max={mesFiltro+"-31"} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,fecha:v};});}} style={INP}/>
                           <input type="text" inputMode="decimal" autoComplete="off" placeholder={formAjuste.modo==="dejar"?"Debe quedar en $":"Monto $"} value={formAjuste.monto} onChange={function(e){var v=e.target.value.replace(/[^0-9.,\-]/g,"").replace(",",".");setFormAjuste(function(f){return {...f,monto:v};});}} style={INP}/>
                         </div>
-                        <input placeholder="Motivo (obligatorio)" value={formAjuste.motivo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,motivo:v};});}} style={{...INP,marginBottom:6}}/>
+                        <input placeholder={esMover?"Motivo (opcional)":"Motivo (obligatorio)"} value={formAjuste.motivo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,motivo:v};});}} style={{...INP,marginBottom:6}}/>
                         <div style={{fontSize:11,color:"#B8B8B8",marginBottom:6}}>Hoy figura <b>{fmt(act)}</b>{hayM&&delta!==0?<span> · queda en <b style={{color:"#C9A227"}}>{fmt(act+delta)}</b> ({delta>0?"+":"−"}{fmt(Math.abs(delta))})</span>:null}</div>
                         <div style={{display:"flex",gap:6}}>
                           <button onClick={function(){
                             if(!hayM){alert("Poné el monto.");return;}
+                            if(esMover){
+                              var mm=Math.abs(m);
+                              if(!(mm>0)){alert("Poné el monto a mover, mayor a cero.");return;}
+                              if(!destSel){alert("No hay otra Caja mayor a la que pasar la plata.");return;}
+                              if(!formAjuste.fecha||String(formAjuste.fecha).slice(0,7)!==mesFiltro){alert("La fecha tiene que ser de "+mesFiltro+" (el mes que estás mirando).");return;}
+                              if(!window.confirm("Mover "+fmt(mm)+" de "+CAJA_MAYOR_POR_LOCAL[l.id]+" a "+CAJA_MAYOR_POR_LOCAL[destSel.id]+".\n\n"+l.nombre+": "+fmt(act)+" → "+fmt(act-mm)+"\n"+destSel.nombre+": +"+fmt(mm)+"\n\n¿Lo guardo?"))return;
+                              var par="mov_"+Date.now(), nota=String(formAjuste.motivo||"").trim();
+                              p.onSaveAjusteCM({id:"ajcm_"+Date.now()+"_o",local:l.id,fecha:formAjuste.fecha,monto:-Math.round(mm*100)/100,motivo:"Pasó a "+CAJA_MAYOR_POR_LOCAL[destSel.id]+(nota?" · "+nota:""),usuario:p.usuario||"",par:par});
+                              p.onSaveAjusteCM({id:"ajcm_"+Date.now()+"_d",local:destSel.id,fecha:formAjuste.fecha,monto:Math.round(mm*100)/100,motivo:"Vino de "+CAJA_MAYOR_POR_LOCAL[l.id]+(nota?" · "+nota:""),usuario:p.usuario||"",par:par});
+                              setFormAjuste(null);
+                              return;
+                            }
                             if(!String(formAjuste.motivo||"").trim()){alert("Escribí el motivo del ajuste.");return;}
                             if(!formAjuste.fecha||String(formAjuste.fecha).slice(0,7)!==mesFiltro){alert("La fecha tiene que ser de "+mesFiltro+" (el mes que estás mirando).");return;}
                             if(Math.round(delta)===0){alert("Con ese monto no hay nada que ajustar: ya figura igual.");return;}
@@ -25914,8 +25937,15 @@ function PanelResultados(p){
                     var v=parseFloat(x.monto)||0;
                     return(
                       <div key={x.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,fontSize:11,color:"#B8B8B8",padding:"3px 0",borderTop:"1px solid #141414"}}>
-                        <span style={{minWidth:0}}>{new Date(x.fecha+"T00:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · ✏️ {x.motivo}{x.usuario?" · "+x.usuario:""}</span>
-                        <span style={{display:"flex",gap:8,alignItems:"center",whiteSpace:"nowrap"}}><b style={{color:v>0?"#3A7D44":"#C1440E"}}>{v>0?"+":"−"}{fmt(Math.abs(v))}</b>{p.onDeleteAjusteCM&&<button onClick={function(){if(window.confirm("¿Borrar este ajuste de "+fmt(Math.abs(v))+"? La Caja mayor vuelve a como estaba."))p.onDeleteAjusteCM(x.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:12}}>✕</button>}</span>
+                        <span style={{minWidth:0}}>{new Date(x.fecha+"T00:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · {x.par?"🔁":"✏️"} {x.motivo}{x.usuario?" · "+x.usuario:""}</span>
+                        <span style={{display:"flex",gap:8,alignItems:"center",whiteSpace:"nowrap"}}><b style={{color:v>0?"#3A7D44":"#C1440E"}}>{v>0?"+":"−"}{fmt(Math.abs(v))}</b>{p.onDeleteAjusteCM&&<button onClick={function(){
+                          if(x.par){
+                            // Un traspaso son dos ajustes (uno en cada Caja mayor): se borran juntos.
+                            var otro=null; Object.keys(AJUSTES_CM).forEach(function(k){(AJUSTES_CM[k]||[]).forEach(function(y){if(y.par===x.par&&y.id!==x.id)otro=y;});});
+                            if(window.confirm("Es un traspaso entre Cajas mayores: se borra en las dos y cada una vuelve a como estaba.\n\n¿Borrar el traspaso de "+fmt(Math.abs(v))+"?")){ p.onDeleteAjusteCM(x.id); if(otro)p.onDeleteAjusteCM(otro.id); }
+                            return;
+                          }
+                          if(window.confirm("¿Borrar este ajuste de "+fmt(Math.abs(v))+"? La Caja mayor vuelve a como estaba."))p.onDeleteAjusteCM(x.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:12}}>✕</button>}</span>
                       </div>
                     );
                   })}

@@ -2696,7 +2696,9 @@ function GestProveedoresPanel(p) {
       var saldoInicial=movL.filter(function(m){return m.tipo==="saldo_inicial";}).reduce(function(a,m){return a+parseFloat(m.monto||0);},0);
       var compras=movL.filter(function(m){return m.tipo==="compra";}).reduce(function(a,m){return a+parseFloat(m.monto||0);},0);
       var pagos=movL.filter(function(m){return m.tipo==="pago";}).reduce(function(a,m){return a+parseFloat(m.monto||0);},0);
-      porLocal[l.id]={saldo:saldoInicial+compras-pagos,saldoInicial,compras,pagos};
+      // Fecha del último movimiento (compra, pago o saldo cargado a mano): es cuándo se actualizó este saldo por última vez.
+      var ultima=movL.reduce(function(a,m){var d=String(m.fecha||m.created_at||"").substring(0,10);return d>a?d:a;},"");
+      porLocal[l.id]={saldo:saldoInicial+compras-pagos,saldoInicial,compras,pagos,ultima};
     });
     return porLocal;
   }
@@ -2926,6 +2928,7 @@ function GestProveedoresPanel(p) {
                               <div style={{fontSize:16,fontWeight:800,color:s.saldo>0?"#C1440E":s.saldo<0?"#3A7D44":"#8C8C8C",fontFamily:"'Playfair Display',serif"}}>{fmt(Math.abs(s.saldo))}</div>
                               <div style={{fontSize:9,color:"#8C8C8C",marginTop:2}}>{s.saldo>0?"Debe":s.saldo<0?"A favor":"Saldado"}</div>
                               {s.saldoInicial!==0&&<div style={{fontSize:9,color:"#7E7E7E",marginTop:2}}>Inicial: {fmt(s.saldoInicial)}</div>}
+                              <div style={{fontSize:9,color:s.ultima?"#8C8C8C":"#5E5E5E",marginTop:2}}>🕓 {s.ultima?"Actualizado el "+fmtDate(s.ultima):"Sin movimientos"}</div>
                             </div>
                             <button onClick={function(){setEditSaldoInicial({local:l.id,monto:String(Math.round((s.saldo||0)*100)/100)});}} style={{background:"none",border:"1px solid #2A2A2A",borderRadius:6,padding:"3px 7px",color:"#8C8C8C",fontSize:10,cursor:"pointer"}} title="Corregir el saldo actual">✏️</button>
                           </div>

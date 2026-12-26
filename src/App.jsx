@@ -11730,6 +11730,17 @@ function PanelEgresos(p){
     var filas=[["IIBB retenido ("+pctIIBB()+"% de lo electrónico)",eg.iibbEgreso||0],["Impuesto al crédito (0,6%)",eg.impCredEgreso||0],["Impuesto al débito (0,6%)",eg.impDebEgreso||0],["Comisiones del procesador",eg.comisionEgreso||0]];
     return {filas:filas,total:filas.reduce(function(a,f){return a+f[1];},0)};
   }
+  // Con qué medios se pagó algo: devuelve [[medio, monto], …]. Usa el detalle de pagos si lo hay; si no, la forma de pago con el monto entero.
+  function desglosarMedios(pagos,forma,monto){
+    var m=parseFloat(monto)||0, v=(Array.isArray(pagos)?pagos:[]).map(function(pg){return {medio:String(pg.medio||pg.tipo||"").trim(),monto:parseFloat(pg.monto)||0};}).filter(function(x){return x.medio;});
+    if(v.length===1&&!(v[0].monto>0))return [[v[0].medio,m]];
+    if(v.length>0){
+      var sum=v.reduce(function(a,x){return a+x.monto;},0), out=v.map(function(x){return [x.medio,x.monto];});
+      if(m-sum>1&&sum>0)out.push(["Sin medio cargado",m-sum]);
+      return out;
+    }
+    return [[String(forma||"").trim()||"Sin medio cargado",m]];
+  }
   if(vistaGrid){
     return(
       <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"#0A0A0A",zIndex:999,overflowY:"auto",padding:"16px",fontFamily:"'Inter',sans-serif"}}>
@@ -12173,6 +12184,36 @@ function PanelEgresos(p){
                     );
                   })()}
                   {totR>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,marginBottom:2}}><span style={{color:"#8B4513"}}>Retiros</span><span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(totR)}</span></div>}
+                  {(function(){
+                    // Cómo se pagó todo lo del mes: gastos, sueldos y aguinaldos pagados, adelantos, retiros y lo que calcula la app.
+                    var pm={};
+                    function suma(par){ pm[par[0]]=(pm[par[0]]||0)+par[1]; }
+                    gl.forEach(function(g){ desglosarMedios(g.pagos,g.forma_pago,g.monto).forEach(suma); });
+                    function desdeTabla(esAg){
+                      (p.sueldos||[]).filter(function(s){var ag=!!(s.concepto_extra&&s.concepto_extra!=="null"&&s.concepto_extra!=="");return s.local===l.id&&s.periodo===periodoAnterior&&ag===esAg&&(s.estado==="pagado"||s.estado==="parcial")&&!sueldoRepartidoEnLocales(s,gastos);}).forEach(function(s){
+                        desglosarMedios(s.pagos,s.medio_pago||s.forma_pago,s.estado==="parcial"?s.monto_parcial:s.monto).forEach(suma);
+                      });
+                    }
+                    if(!hasSueldosGastos)desdeTabla(false);
+                    if(!hasAguinaldosGastos)desdeTabla(true);
+                    adl.forEach(function(a){ desglosarMedios(a.pagos,a.forma_pago||a.medio_pago,a.monto).forEach(suma); });
+                    if(totR>0)pm["Retiros"]=(pm["Retiros"]||0)+totR;
+                    if(cc.total>0)pm["Calculado por la app (impuestos y comisiones)"]=cc.total;
+                    var claves=Object.keys(pm).filter(function(k){return pm[k]>0.5;}).sort(function(a,b){return pm[b]-pm[a];});
+                    if(!claves.length)return null;
+                    var totM=claves.reduce(function(a,k){return a+pm[k];},0);
+                    return(
+                      <div style={{marginTop:6,marginBottom:6}}>
+                        <div style={{fontSize:9,color:"#7E7E7E",textTransform:"uppercase",letterSpacing:1,marginBottom:4}}>💳 Cómo se pagó</div>
+                        {claves.map(function(k){return(
+                          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10,marginBottom:2}}>
+                            <span style={{color:k==="Sin medio cargado"?"#E07B00":"#9A9A9A"}}>{k} <span style={{color:"#5E5E5E"}}>{Math.round(pm[k]/totM*100)}%</span></span>
+                            <span style={{color:"#F0EDE8",fontWeight:600,whiteSpace:"nowrap"}}>{fmt(pm[k])}</span>
+                          </div>
+                        );})}
+                      </div>
+                    );
+                  })()}
                   <div style={{display:"flex",justifyContent:"space-between",fontSize:12,fontWeight:800,marginTop:4,paddingTop:4,borderTop:"1px solid #2A2A2A"}}>
                     <span style={{color:l.color}}>Total</span>
                     <span style={{color:l.color,fontFamily:"'Playfair Display',serif"}}>{fmt(totTotal)}</span>

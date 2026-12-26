@@ -8482,10 +8482,10 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
                     {est?<div style={{fontSize:10,color:est[2]}}>{est[1]}</div>:<div style={{fontSize:10,color:"#D4A017"}}>⏳ Pendiente</div>}
                     {pago&&pago.estado==="parcial"&&<div style={{fontSize:9,color:"#E07B00"}}>Abonado: {fmt(pago.monto_parcial)}</div>}
                     {pago&&textoMedios(pago)&&<div style={{fontSize:9,color:"#8C8C8C",maxWidth:190}}>{textoMedios(pago)}</div>}
-                    {pl._esAguinaldo&&cuotasAgDe(pl).length>0&&<div style={{marginTop:3,maxWidth:200,marginLeft:"auto"}}>{estadoCuotasAg(pl,pago?(pago.estado==="pagado"?parseFloat(pago.monto)||0:parseFloat(pago.monto_parcial)||0):0).map(function(c,i){return <div key={i} style={{fontSize:9,color:c.pagada?"#3A7D44":(c.fecha<hoy?"#E05A4F":"#D4A017")}}>{c.pagada?"✅":c.parcial?"🔸":c.fecha<hoy?"⚠️":"⏳"} Cuota {i+1} · {fmtFechaCorta(c.fecha)} · {fmt(c.monto)}</div>;})}</div>}
+                    {pl._esAguinaldo&&cuotasAgDe(pl).length>0&&<div style={{marginTop:3,maxWidth:200,marginLeft:"auto"}}>{estadoCuotasAg(pl,resumenSueldoOf(pl).abonado).map(function(c,i){return <div key={i} style={{fontSize:9,color:c.pagada?"#3A7D44":(c.fecha<hoy?"#E05A4F":"#D4A017")}}>{c.pagada?"✅":c.parcial?"🔸":c.fecha<hoy?"⚠️":"⏳"} Cuota {i+1} · {fmtFechaCorta(c.fecha)} · {fmt(c.monto)}</div>;})}</div>}
                     {(adelFilaTot>0||(pago&&pago.estado==="parcial"))&&faltaFila>0&&<div style={{fontSize:9,color:"#D4A017",marginTop:2}}>{adelFilaTot>0?"⏳ Adelantos "+fmt(adelFilaTot)+" · ":""}<span style={{color:"#3A7D44",fontWeight:700}}>falta {fmt(faltaFila)}</span></div>}
                   </div>
-                  {pl._esAguinaldo&&pl.local!=="l4"&&(!pago||pago.estado!=="pagado")&&<button onClick={function(){abrirPlanAg(pl);}} title="Armar o editar las cuotas del aguinaldo" style={{padding:"6px 8px",borderRadius:7,border:"1px solid #8B2FC944",background:"#111",color:"#8B2FC9",fontSize:11,cursor:"pointer"}}>📅 {cuotasAgDe(pl).length>0?"Cuotas":"Cuotas"}</button>}
+                  {pl._esAguinaldo&&resumenSueldoOf(pl).falta>0.5&&<button onClick={function(){abrirPlanAg(pl);}} title="Armar o editar las cuotas del aguinaldo" style={{padding:"6px 8px",borderRadius:7,border:"1px solid #8B2FC944",background:"#111",color:"#8B2FC9",fontSize:11,cursor:"pointer"}}>📅 {cuotasAgDe(pl).length>0?"Cuotas":"Cuotas"}</button>}
                   <button onClick={function(){abrirModal(pl);}} style={{padding:"6px 12px",borderRadius:7,border:"1px solid #2A2A2A",background:"#111",color:"#888",fontSize:11,cursor:"pointer"}}>{pago?"✏️":"💳 Pagar"}</button>
                 </div>
               </div>
@@ -8630,6 +8630,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
                   <div style={cajaOf}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6,marginBottom:6}}>
                       <div style={{fontSize:9,color:"#E07B00",textTransform:"uppercase",letterSpacing:1}}>➕ Este pago · cuánto pone cada local</div>
+                      {modalPl._esAguinaldo&&(function(){var ec=estadoCuotasAg(modalPl,res.abonado),sig=ec.find(function(c){return !c.pagada;});if(!sig)return null;var resta=Math.min(Math.round(sig.acum-res.abonado),Math.round(res.falta));return resta>0?<button onClick={function(){var bod=Math.round(resta*0.5), col=Math.round(resta*0.3), kus=resta-bod-col;setModalForm(function(x){return{...x,ahoraOf:{l1:String(bod),l3:String(col),l2:String(kus)}};});}} title="Completa el pago con la próxima cuota repartida 50/30/20" style={{fontSize:10,color:"#8B2FC9",background:"none",border:"1px solid #8B2FC966",borderRadius:6,padding:"3px 8px",cursor:"pointer",flex:"none"}}>Cuota {ec.indexOf(sig)+1} · {fmt(resta)}</button>:null;})()}
                       <button onClick={function(){
                         var f=res.falta, bod=Math.round(f*0.5), col=Math.round(f*0.3), kus=f-bod-col;
                         setModalForm(function(x){return{...x,ahoraOf:{l1:String(bod),l3:String(col),l2:String(kus)}};});

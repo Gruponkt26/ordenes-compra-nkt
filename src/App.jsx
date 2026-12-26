@@ -24352,6 +24352,7 @@ function PanelResultados(p){
   var [formCambio,setFormCambio]=useState(null); // cambio efectivo ↔ electrónico que se está escribiendo: {local,sentido,fecha,monto,nota}
   var [formImp,setFormImp]=useState(null); // impuesto cargado a mano que se está escribiendo: {local,tipo,fecha,monto,detalle}
   var [vistaLocal,setVistaLocal]=useState(null); // null | "l1" | "l2" | "l3"
+  var [tabRes,setTabRes]=useState("l1"); // pestaña de la vista normal: "l1" | "l2" | "l3" | "l4" (Oficina) | "conc" (Concesión)
   var [expandidoLocal,setExpandidoLocal]=useState(null);
   var [detalleAbierto,setDetalleAbierto]=useState(null); // null | "lid_efectivo" | "lid_electronico"
   var MEDIOS_CORR=[["efectivo","💵 Efectivo"],["transferencia","📲 Transferencia"],["debito","💳 Débito"],["credito","💳 Crédito"],["otros","📦 Otros"]];
@@ -25519,9 +25520,17 @@ function PanelResultados(p){
         </div>
       </div>
 
+      {/* Una pestaña por dependencia: se lee una por vez */}
+      <div style={{display:"flex",gap:6,marginBottom:12,overflowX:"auto",paddingBottom:2}}>
+        {[["l1","Bodegón"],["l2","Kusama"],["l3","Colantonio's"],["l4","Oficina"],["conc","Concesión"]].map(function(t){
+          var loc=t[0]==="conc"?CONCESION:getLocal(t[0])||{}, act=tabRes===t[0], col=loc.color||"#D4A017";
+          return <button key={t[0]} onClick={function(){setTabRes(t[0]);setExpandidoLocal(null);}} style={{flex:"1 0 auto",padding:"9px 12px",borderRadius:10,border:"2px solid "+(act?col:col+"44"),background:act?col+"22":"#111",color:act?col:"#9A9A9A",fontFamily:"'Inter',sans-serif",fontSize:12,fontWeight:act?800:600,cursor:"pointer",whiteSpace:"nowrap"}}>{loc.emoji} {t[1]}</button>;
+        })}
+      </div>
+
       {/* Cards por local */}
       <div style={{display:"flex",flexDirection:"column",gap:12}}>
-        {localesFiltro.map(function(l){
+        {localesFiltro.filter(function(l){return l.id===tabRes;}).map(function(l){
           var d=datos[l.id];
           var margen=d.ventasCorregidas>0?((d.resultado/d.ventasCorregidas)*100).toFixed(1):null;
           return(
@@ -26052,7 +26061,33 @@ function PanelResultados(p){
             </div>
           );
         })}
+        {/* Oficina: no vende; muestra sus egresos del mes por área. Los sueldos de la Oficina los ponen los locales y figuran en cada uno. */}
+        {tabRes==="l4"&&(function(){
+          var lo=getLocal("l4")||{nombre:"Oficina",emoji:"🏢",color:"#1A6B8A"};
+          var gOf=gastosEgresosDe(gastos,"l4").filter(function(g){return g.fecha&&g.fecha.substring(0,7)===mesFiltro;});
+          var porA={};
+          gOf.forEach(function(g){ var a=(g.area&&g.area.trim())||(g.categoria&&g.categoria.trim())||"Otros"; porA[a]=(porA[a]||0)+(parseFloat(g.monto)||0); });
+          var areas=Object.keys(porA).sort(function(a,b){return porA[b]-porA[a];});
+          var tot=areas.reduce(function(a,k){return a+porA[k];},0);
+          return(
+            <div style={{background:"#0F0F0F",border:"1px solid "+lo.color+"44",borderRadius:12,padding:"14px 16px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                <div style={{fontSize:14,fontWeight:700,color:lo.color}}>{lo.emoji} {lo.nombre}</div>
+                <div style={{textAlign:"right"}}>
+                  <div style={{fontSize:9,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1}}>Egresos del mes</div>
+                  <div style={{fontSize:18,fontWeight:800,color:"#C1440E",fontFamily:"'Playfair Display',serif"}}>{fmt(tot)}</div>
+                </div>
+              </div>
+              {areas.length===0?<div style={{fontSize:11,color:"#7E7E7E"}}>Sin egresos cargados en la Oficina este mes.</div>:areas.map(function(a){return(
+                <div key={a} style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:4}}>
+                  <span style={{color:AREA_COLORES[a]||"#9A9A9A"}}>{a}</span><span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(porA[a])}</span>
+                </div>);})}
+              <div style={{fontSize:10,color:"#6E6E6E",marginTop:10,lineHeight:1.5}}>La Oficina no tiene ventas. Los sueldos de la Oficina los ponen los locales (Bodegón, Colantonio's y Kusama) y figuran en el egreso de cada uno. Estos egresos de la Oficina no se suman a los totales del grupo de arriba.</div>
+            </div>
+          );
+        })()}
         {/* Concesión NKT (módulo Deportes): ya está sumada a los totales del grupo de arriba */}
+        {tabRes==="conc"&&(
         <div style={{background:"#0F0F0F",border:"1px solid #D4A01744",borderRadius:12,padding:"14px 16px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div>
@@ -26092,6 +26127,7 @@ function PanelResultados(p){
             </div>
           </div>
         </div>
+        )}
       </div>
         </div>
       )}

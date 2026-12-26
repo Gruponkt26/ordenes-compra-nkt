@@ -33173,7 +33173,34 @@ export default function App() {
   // Los honorarios del contador son de todo el grupo: se cargue en el local que se cargue, es un gasto de la Oficina
   // (que se reparte 50/30/20 como el resto). La Concesión lleva su propia contabilidad y no entra.
   function esGastoContador(g){ return /contador|honorarios contables/i.test([g.concepto,g.subramo].join(" ")); }
+  // Un pago a proveedor cargado directo en Egresos (área Proveedores, concepto = nombre del proveedor) se puede descontar de lo que se le debe en
+  // su Cuenta Corriente. Se pregunta (solo si hoy se le debe algo en ese local), porque una compra pagada en el momento no pasa por la deuda.
+  // El pago queda atado al egreso (pagos[0].mov_id): si se borra el egreso, el pago vuelve a figurar como deuda.
+  function conPagoACuentaCorriente(g){
+    try{
+      var $f=function(n){return "$"+Math.round(n).toLocaleString("es-AR");};
+      if(!g||g.area!=="Proveedores"||g.local==="l4"||g.local==="dep"||!(parseFloat(g.monto)>0))return g;
+      if(/^egr_prov_/.test(String(g.id||""))||gastos.some(function(x){return x.id===g.id;}))return g;      // viene de Cuenta Corriente, o es una edición
+      if(Array.isArray(g.pagos)&&g.pagos.some(function(pg){return pg&&pg.mov_id;}))return g;
+      var nom=String(g.concepto||"").trim().toLowerCase();
+      var prov=nom?proveedores.find(function(pv){return String(pv.nombre||"").trim().toLowerCase()===nom;}):null;
+      if(!prov)return g;
+      var movs=saldosProveedores.filter(function(m){return m.prov_id===prov.id&&m.local===g.local;});
+      var saldo=movs.reduce(function(a,m){var v=parseFloat(m.monto)||0;return m.tipo==="pago"?a-v:a+v;},0);
+      if(!(saldo>0.5))return g;
+      var monto=parseFloat(g.monto), loc=(getLocal(g.local)||{}).nombre||g.local;
+      if(!window.confirm("Le debés a "+prov.nombre+" "+$f(saldo)+" en "+loc+" (Cuenta Corriente).\n\n¿Descuento este pago de "+$f(monto)+" de esa deuda?\n\nAceptar: queda pagado en Proveedores y el saldo baja a "+$f(Math.max(0,saldo-monto))+".\nCancelar: sólo queda como egreso (por ejemplo si fue una compra pagada en el momento)."))return g;
+      var movId="mov_egr_"+g.id;
+      var pagos=(Array.isArray(g.pagos)&&g.pagos.length>0)?g.pagos.map(function(pg){return {...pg};}):[{medio:g.forma_pago||"",monto:monto}];
+      pagos[0]={...pagos[0],mov_id:movId};
+      var mov={id:movId,prov_id:prov.id,local:g.local,tipo:"pago",monto:monto,medio_pago:g.forma_pago||(pagos[0]&&pagos[0].medio)||"",fecha:g.fecha,notas:"Pago cargado desde Egresos",usuario:g.usuario||(cu&&cu.nombre)||"",created_at:new Date().toISOString()};
+      sbSaveSaldoProv(mov);
+      setSaldosProveedores(function(prev){return [mov].concat(prev.filter(function(m){return m.id!==mov.id;}));});
+      return {...g,pagos:pagos};
+    }catch(e){ return g; }
+  }
   function guardarEgresoConOficina(g){
+    g=conPagoACuentaCorriente(g);
     if(g.local!=="l4"&&g.local!=="dep"&&!esParteOficinaGasto(g)&&!/^egr_sueldo_/.test(String(g.id||""))&&esGastoContador(g))g={...g,local:"l4"};
     var lista=g.local==="l4"?partirEgresoOficina(g):[g];
     if(g.local==="l4"){ sbDeleteGasto(g.id); }

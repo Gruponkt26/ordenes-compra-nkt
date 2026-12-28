@@ -25093,6 +25093,22 @@ function PanelResultados(p){
     p.onDatos(out);
   });
   function fmt(n){return "$"+(Math.round(n)||0).toLocaleString("es-AR");}
+  // Fecha del último movimiento de la Caja mayor de un local, hasta el fin del mes que se mira: ajustes y traspasos hechos a mano, cambios
+  // efectivo ↔ electrónico, plata retirada de la caja menor al cerrar y egresos pagados con la Caja Mayor de ese local.
+  function ultimoMovCajaMayor(lid){
+    var tope=mesFiltro+"-31", ult="";
+    function ver(fe){ var d=String(fe||"").substring(0,10); if(d&&d<=tope&&d>ult)ult=d; }
+    Object.keys(AJUSTES_CM).forEach(function(k){ if(k.indexOf(lid+"_")===0)(AJUSTES_CM[k]||[]).forEach(function(x){ver(x.fecha);}); });
+    (CAMBIOS_DISP||[]).forEach(function(c){ if(c.local===lid)ver(c.fecha); });
+    cierres.forEach(function(c){ if(c.local===lid&&(parseFloat(c.retiro_caja)||0)>0)ver(c.fecha); });
+    var nombreCM=String(CAJA_MAYOR_POR_LOCAL[lid]||"").toLowerCase();
+    if(nombreCM)gastos.forEach(function(g){
+      if(g.local!==lid)return;
+      var medios=(Array.isArray(g.pagos)&&g.pagos.length>0)?g.pagos.map(function(pg){return pg.medio||pg.tipo||"";}):[g.forma_pago||""];
+      if(medios.some(function(m){return String(m).toLowerCase()===nombreCM;}))ver(g.fecha);
+    });
+    return ult;
+  }
 
   // Vista detalle por local
   if(vistaLocal){
@@ -25437,6 +25453,11 @@ function PanelResultados(p){
                   <td style={{textAlign:"right",padding:"8px",color:"#3A7D44",fontWeight:700,fontSize:11}}>{fmt(concDisp.efectivo)}</td>
                   <td style={{textAlign:"right",padding:"8px",color:"#3A7D44",fontWeight:800,fontSize:11}}>{fmt(localesFiltro.reduce(function(a,l){return a+(datos[l.id].dispEfectivo||0);},0)+concDisp.efectivo)}</td>
                 </tr>
+                <tr>
+                  <td style={{padding:"3px 8px",color:"#6E6E6E",fontSize:9.5}}>🕓 Último movimiento de Caja mayor</td>
+                  {localesFiltro.map(function(l){var u=ultimoMovCajaMayor(l.id);return <td key={l.id} style={{textAlign:"right",padding:"3px 8px",color:u?"#8C8C8C":"#5E5E5E",fontSize:9.5}}>{u?fmtDate(u):"—"}</td>;})}
+                  <td style={{padding:"3px 8px"}}></td><td style={{padding:"3px 8px"}}></td>
+                </tr>
                 {/* Lo que todavía está en el cajón de cada local: no es de Caja Mayor hasta que se retira */}
                 <tr style={{background:"#0A0F0A"}}>
                   <td style={{padding:"4px 8px 4px 18px",color:"#8C8C8C",fontSize:10}}>🧾 ↳ Sigue en el cajón (caja menor) · no incluido arriba</td>
@@ -25649,7 +25670,10 @@ function PanelResultados(p){
 
               {/* Estado de disponibilidad */}
               <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #1A1A1A"}}>
-                <div style={{fontSize:9,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>🏦 Caja mayor estimada</div>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:8,marginBottom:8,flexWrap:"wrap"}}>
+                  <div style={{fontSize:9,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1}}>🏦 Caja mayor estimada</div>
+                  {(function(){var u=ultimoMovCajaMayor(l.id);return <div style={{fontSize:9.5,color:u?"#8C8C8C":"#5E5E5E"}}>🕓 {u?"Último movimiento "+fmtDate(u):"Sin movimientos"}</div>;})()}
+                </div>
                 
                 {/* Efectivo */}
                 {(d.dispEfectivo!==0||d.ingrEfectivo!==0||d.gastoEfectivo!==0||d.traspaso?.efectivo||d.retirosCajaMenor!==0||(d.ajusteCM||0)!==0)&&(

@@ -25068,6 +25068,20 @@ function PanelResultados(p){
     return efectivoTeoricoCaja(lid,hasta,{cierres:cierres,gastos:p.gastos||[],retiros:p.retiros||[],aportes:p.aportes||[],cajaInicial:p.cajaInicial||{}});
   }  // Lo que todavía está en el cajón de cada local (informativo: no es de Caja Mayor).
   localesFiltro.forEach(function(l){ datos[l.id].efectivoCajon=efectivoEnCajaMenor(l.id); });
+  // Fecha del último movimiento de la caja menor del local en el mes que se mira (mismas cuentas que arriba): cierres con efectivo o retiro
+  // de caja, egresos pagados en efectivo y retiros de socios en efectivo. Es la última vez que se tocó el cajón.
+  function ultimoMovCajaMenor(lid){
+    var tope=mesFiltro+"-31", ult="";
+    function ver(fe){ var d=String(fe||"").substring(0,10); if(d.substring(0,7)===mesFiltro&&d<=tope&&d>ult)ult=d; }
+    function esEf(m){ return String(m||"").toLowerCase().indexOf("efectivo")!==-1; }
+    cierres.forEach(function(c){ if(c.local===lid&&((parseFloat(c.efectivo)||0)!==0||(parseFloat(c.retiro_caja)||0)!==0||(parseFloat(c.retiro_socio)||0)!==0))ver(c.fecha); });
+    (p.gastos||[]).forEach(function(g){
+      var pagos=(g.pagos&&g.pagos.length>0)?g.pagos:[{medio:g.forma_pago,monto:g.monto}];
+      if(pagos.some(function(pg){var m=pg.medio||pg.tipo||g.forma_pago||"";return esEf(m)&&(pg.local||localDelMedio(m)||g.local)===lid;}))ver(g.fecha);
+    });
+    (p.retiros||[]).filter(esMovDinero).forEach(function(rt){ if((rt.local_cuenta||rt.local)===lid&&esEf(rt.tipo_retiro))ver(rt.fecha); });
+    return ult;
+  }
 
   // Concesión NKT (el módulo Deportes): lo cobrado de entradas, clases y turnos es ingreso y lo pagado en salidas y obras es
   // egreso, del mes que se mira. Aunque sus ingresos sean pocos, entra en el estado de resultados del grupo.
@@ -25497,6 +25511,11 @@ function PanelResultados(p){
                   <td style={{textAlign:"right",padding:"6px 8px",color:"#6E6E6E",fontWeight:400,fontSize:10}}>—</td>
                   <td style={{textAlign:"right",padding:"4px 8px",color:"#9A9A9A",fontWeight:700,fontSize:10}}>{fmt(localesFiltro.reduce(function(a,l){return a+(datos[l.id].efectivoCajon||0);},0))}</td>
                 </tr>
+                <tr>
+                  <td style={{padding:"3px 8px 3px 18px",color:"#6E6E6E",fontSize:9.5}}>🕓 ↳ Último movimiento de caja menor</td>
+                  {localesFiltro.map(function(l){var u=ultimoMovCajaMenor(l.id);return <td key={l.id} style={{textAlign:"right",padding:"3px 8px",color:u?"#8C8C8C":"#5E5E5E",fontSize:9.5}}>{u?fmtDate(u):"—"}</td>;})}
+                  <td style={{padding:"3px 8px"}}></td><td style={{padding:"3px 8px"}}></td>
+                </tr>
                 {/* Disponibilidad electrónico */}
                 <tr style={{background:"#0A0A0F"}}>
                   <td style={{padding:"8px",color:"#1A6B8A",fontWeight:700,fontSize:11}}>📲 Disponible electrónico <span style={{color:"#6E6E6E",fontSize:9,fontWeight:400}}>(incluye Mercado Pago)</span></td>
@@ -25718,6 +25737,7 @@ function PanelResultados(p){
                     {d.cambioDisp&&d.cambioDisp.efectivo!==0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#1A8A7B",marginBottom:2}}><span>🔄 Pasado {d.cambioDisp.efectivo>0?"desde":"a"} electrónico</span><span>{d.cambioDisp.efectivo>0?"+":"−"}{fmt(Math.abs(d.cambioDisp.efectivo))}</span></div>}
                     <div style={{marginTop:4,paddingTop:5,borderTop:"1px solid #1A1A1A"}}>
                       <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#8C8C8C",marginBottom:2}}><span>🧾 Sigue en el cajón (caja menor) · no incluido</span><span style={{color:(d.efectivoCajon||0)<0?"#C1440E":"#C8C8C8"}}>{fmt(d.efectivoCajon||0)}</span></div>
+                      {(function(){var u=ultimoMovCajaMenor(l.id);return <div style={{fontSize:9.5,color:u?"#8C8C8C":"#5E5E5E",textAlign:"right"}}>🕓 {u?"Último movimiento "+fmtDate(u):"Sin movimientos en el mes"}</div>;})()}
                     </div>
                   </div>
                 )}

@@ -10279,6 +10279,9 @@ var FERIADOS_AR={
   "2026-11-09":1,"2026-11-23":1,"2026-12-07":1,"2026-12-08":1,"2026-12-25":1,
   "2027-01-01":1,
 };
+// Los locales del grupo cierran el 24 y el 31 de diciembre de cada año: esos días nadie trabaja, así que no hay falta que contar ni justificar.
+// Va aparte de FERIADOS_AR a propósito: no son feriados, y los feriados también mueven la acreditación del débito y el pago de feriados trabajados.
+function esDiaCerrado(fecha){ var m=String(fecha||"").substring(5,10); return m==="12-24"||m==="12-31"; }
 // Suma n días hábiles (salta sábados, domingos y feriados) a una fecha "YYYY-MM-DD".
 function addBusinessDays(fechaStr,n){
   if(!fechaStr)return null;
@@ -13551,7 +13554,7 @@ export function faltasSinJustificar(emp, fichajes, vacaciones, justificativos){
     var t=turnoDe(emp,f);
     if(!t||t.franco)continue;
     if(conMarcas[f])continue;
-    if(FERIADOS_AR[f])continue;   // feriado: no se trabaja, así que no hay falta que justificar
+    if(FERIADOS_AR[f]||esDiaCerrado(f))continue;   // feriado o locales cerrados: no se trabaja, así que no hay falta que justificar
     if((vacaciones||[]).some(function(v){return v.empleado_id===emp.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);}))continue;
     if((justificativos||[]).some(function(j){return j.empleado_id===emp.id&&j.fecha===f;}))continue;
     out.push(f);
@@ -14587,6 +14590,7 @@ function novedadesFichaje(p,f,localF){
     if(vac){ cat="ausente"; txt="🏖️ De vacaciones / licencia"; det=vac.notas?String(vac.notas).replace(/^\[[^\]]*\]\s*/,""):""; ord=6; }
     else if(t.franco&&!(j&&j.entrada)){ cat="franco"; txt="😴 Franco"; ord=7; }
     else if(FERIADOS_AR[f]&&!(j&&j.entrada)){ cat="franco"; txt="🎌 Feriado: no trabaja"; ord=7; }
+    else if(esDiaCerrado(f)&&!(j&&j.entrada)){ cat="franco"; txt="🔒 Locales cerrados: no trabaja"; ord=7; }
     else if(j&&j.entrada){
       var dT=t.franco?0:Math.round((new Date(j.entrada.momento)-ini)/60000);
       var entro=hh(j.entrada.momento);
@@ -15246,7 +15250,7 @@ function PanelFichajes(p){
         var t=turnoDe(e,f); if(!t)return;
         if(t.franco){ if(conMarcas[f])francosTrabajados++; return; }
         if(FICHAJE_DESDE&&f<FICHAJE_DESDE&&!conMarcas[f])return;   // antes de usar el sistema no hay faltas
-        if(FERIADOS_AR[f]&&!conMarcas[f])return;                    // feriado sin marcas: no se trabaja, ni falta ni horas previstas
+        if((FERIADOS_AR[f]||esDiaCerrado(f))&&!conMarcas[f])return;   // feriado o locales cerrados sin marcas: no se trabaja, ni falta ni horas previstas
         if(f===hoy&&!turnoTerminado(t,f))return;                    // el turno de hoy todavía no terminó: no es falta ni horas previstas
         if(licSD[f]===undefined)previstas+=t.minutos;   // en licencia sin goce no se esperan horas
         var deVac=(p.vacaciones||[]).some(function(v){return v.empleado_id===e.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);});
@@ -26683,7 +26687,7 @@ function diasJustificados(emp, mes, justificativos, conMarcas, hasta, vacD){
     if(j.empleado_id!==emp.id||j.estado!=="aprobado")return;
     var f=String(j.fecha||"").substring(0,10);
     if(f.slice(0,7)!==mes||(hasta&&f>hasta)||(conMarcas&&conMarcas[f])||(vacD&&vacD[f]!==undefined))return;
-    if(FERIADOS_AR[f])return;   // feriado: no se trabajó, así que la falta justificada no suma horas (el feriado se paga aparte)
+    if(FERIADOS_AR[f]||esDiaCerrado(f))return;   // feriado o locales cerrados: no se trabajó, así que la falta justificada no suma horas (el feriado se paga aparte)
     var t=turnoDe(emp,f);
     if(t&&!t.franco)out[f]=t.minutos||0;
   });
@@ -26723,7 +26727,7 @@ function resumenAsistencia(emp, fichajes, mes, vacaciones, justificativos){
       var t=turnoDe(emp,f); if(!t)return;
       if(t.franco){ if(conMarcas[f])francosTrabajados++; return; }
       if(f>=hoy||conMarcas[f])return;
-      if(FERIADOS_AR[f])return;   // feriado: no se trabaja, no es falta
+      if(FERIADOS_AR[f]||esDiaCerrado(f))return;   // feriado o locales cerrados: no se trabaja, no es falta
       if(FICHAJE_DESDE&&f<FICHAJE_DESDE)return;
       if(emp.fecha_alta&&f<String(emp.fecha_alta).substring(0,10))return;
       if((vacaciones||[]).some(function(v){return v.empleado_id===emp.id&&f>=String(v.fecha_desde).substring(0,10)&&f<=String(v.fecha_hasta).substring(0,10);}))return;

@@ -15311,6 +15311,31 @@ function PanelFichajes(p){
     setManual({empleado_id:"",local:"",tipo:"entrada",fecha:fechaLocal(),hora:horaLocal(),notas:""});
   }
 
+  // Cierra una jornada que quedó abierta (entrada sin salida) desde la ficha del empleado: pide la hora de salida (por defecto, la del fin de su turno)
+  // y guarda la marca como manual. Si la hora es anterior a la entrada, se entiende que el turno cruzó la medianoche y la salida va al día siguiente.
+  async function cerrarJornada(emp,j,turno){
+    if(!j||!j.entrada||j.salida)return;
+    var en=j.entrada, def=(turno&&!turno.franco&&turno.hasta)?turno.hasta:"";
+    var t=window.prompt("Cerrar la jornada de "+emp.nombre+" del "+fmtDate(String(en.fecha).substring(0,10))+" (entró a las "+en.hora+").\n\n¿A qué hora salió? Escribila como HH:MM",def);
+    if(t===null)return;
+    var m=String(t).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+    if(!m||parseInt(m[1],10)>23||parseInt(m[2],10)>59){ alert("La hora no es válida. Escribila como HH:MM, por ejemplo 23:30."); return; }
+    var hora=String(m[1]).padStart(2,"0")+":"+m[2];
+    var pr=String(en.fecha).substring(0,10).split("-");
+    var cuando=new Date(parseInt(pr[0],10),parseInt(pr[1],10)-1,parseInt(pr[2],10),parseInt(m[1],10),parseInt(m[2],10),0);
+    if(cuando<=new Date(en.momento))cuando=new Date(cuando.getTime()+86400000);
+    if(cuando>new Date()){ alert("Esa salida queda en el futuro. Revisá la hora."); return; }
+    var horas=(cuando-new Date(en.momento))/3600000;
+    if(horas>16&&!window.confirm("Con esa hora la jornada dura "+Math.round(horas*10)/10+" horas. ¿Es correcto?"))return;
+    var fila={id:"f"+cuando.getTime()+"_"+Math.random().toString(36).slice(2,7),
+      empleado_id:emp.id, empleado_nombre:emp.nombre, local:en.local||emp.local,
+      fecha:fechaLocal(cuando), hora:hora, tipo:"salida", momento:cuando.toISOString(),
+      foto_url:null, cara:null, lat:null, lng:null, aparato:"manual",
+      usuario:p.usuario||"", manual:true, notas:"Jornada cerrada por administración desde la ficha del empleado."};
+    var res=await p.onFichar(fila);
+    if(!res||!res.ok)alert((res&&res.error)||"No se pudo cerrar la jornada.");
+  }
+
   var CAJA={background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:14};
 
   function Marca(q){
@@ -15702,7 +15727,7 @@ function PanelFichajes(p){
                               {r.jus&&r.jj&&puedeEditar&&p.onDeleteJustif&&<button onClick={function(){if(window.confirm("¿Borrar el justificativo de "+x.e.nombre+" del "+fmtDate(r.f)+"? La falta vuelve a quedar sin justificar y deja de sumar horas."))p.onDeleteJustif(r.jj);}} title="Borrar justificativo" style={{marginLeft:8,padding:"2px 8px",borderRadius:6,border:"1px solid #C1440E66",background:"none",color:"#E0714A",fontSize:10.5,fontWeight:700,cursor:"pointer"}}>🗑️ Borrar justificativo</button>}
                               {r.jus&&r.jj&&!r.jj.foto_url&&puedeEditar&&p.onSaveJustif&&<label title="Si el empleado te mandó el certificado por otro lado, adjuntalo acá" style={{marginLeft:8,padding:"2px 8px",borderRadius:6,border:"1px solid #4C9AC466",color:"#4C9AC4",fontSize:10.5,fontWeight:700,cursor:"pointer",display:"inline-block"}}>📎 Adjuntar certificado<input type="file" accept="image/*" style={{display:"none"}} onChange={async function(e){ var fl=e.target.files&&e.target.files[0]; e.target.value=""; if(!fl)return; var blob=await reducirImagen(fl); var sub=await sbSubirFotoFichaje(blob,"justificativos/"+r.jj.empleado_id+"_"+r.jj.fecha+"_"+Date.now()+".jpg"); if(!sub.ok){ alert("No se pudo subir la foto. Probá de nuevo."); return; } p.onSaveJustif({...r.jj,foto_url:sub.url}); }}/></label>}
                               {(r.licP||r.licS)&&r.vr&&notaSinMarca(r.vr.notas)&&<span style={{display:"block",fontSize:10.5,color:"#B8A8D0",fontStyle:"italic"}}>Motivo: “{notaSinMarca(r.vr.notas)}”</span>}</>:r.js.map(function(j,k){return(
-                                <span key={k} style={{display:"inline-flex",alignItems:"center",gap:5,marginRight:8}}><Marca f={j.entrada} et="Entrada"/><span style={{color:"#6E6E6E"}}>→</span><Marca f={j.salida} et="Salida"/>{j.entrada&&inicioContable(j,x.e)>new Date(j.entrada.momento)&&<span title="Marcó antes de su horario: las horas cuentan desde el horario de la jornada" style={{fontSize:10,color:"#7E7E7E"}}>(cuenta desde {horaLocal(inicioContable(j,x.e))})</span>}</span>
+                                <span key={k} style={{display:"inline-flex",alignItems:"center",gap:5,marginRight:8}}><Marca f={j.entrada} et="Entrada"/><span style={{color:"#6E6E6E"}}>→</span><Marca f={j.salida} et="Salida"/>{j.entrada&&inicioContable(j,x.e)>new Date(j.entrada.momento)&&<span title="Marcó antes de su horario: las horas cuentan desde el horario de la jornada" style={{fontSize:10,color:"#7E7E7E"}}>(cuenta desde {horaLocal(inicioContable(j,x.e))})</span>}{puedeEditar&&j.entrada&&!j.salida&&<button onClick={function(){cerrarJornada(x.e,j,r.t);}} title="Cargar la hora de salida y cerrar esta jornada" style={{padding:"3px 9px",borderRadius:7,border:"1px solid #D4A01788",background:"#D4A01722",color:"#D4A017",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"'Inter',sans-serif"}}>🔒 Cerrar</button>}</span>
                               );})}
                               {r.jus&&r.jj&&r.jj.motivo&&<span style={{display:"block",fontSize:10.5,color:"#8FD19A",fontStyle:"italic"}}>Motivo: “{r.jj.motivo}”{r.jj.foto_url&&<a href={r.jj.foto_url} target="_blank" rel="noreferrer" style={{color:"#4C9AC4",marginLeft:6,fontStyle:"normal"}}>📎 ver certificado</a>}</span>}
                               {r.jus&&r.jj&&!r.jj.motivo&&r.jj.foto_url&&<span style={{display:"block",fontSize:10.5}}><a href={r.jj.foto_url} target="_blank" rel="noreferrer" style={{color:"#4C9AC4"}}>📎 ver certificado</a></span>}

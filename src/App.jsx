@@ -19038,12 +19038,18 @@ function PanelVencimientos(p){
       if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
       var idx=(x.v.pagos||[]).lastIndexOf(ult);
       onSave({...x.v,pagos:(x.v.pagos||[]).filter(function(_,i){return i!==idx;})});
+      setPagando(null);
       return;
     }
-    if(!window.confirm("¿Deshacer el abono de "+fmt(ult.monto)+" del "+fmtDate(ult.fecha)+" de «"+x.v.concepto+"»?\n\n"+(ult.egreso_id?"El egreso que se había generado en 💰 Egresos se borra también.":"No había egreso generado: en Egresos no se toca nada.")+"\nLa cuota vuelve a deber "+fmt((parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))+"."))return;
-    if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
     var rest=ab.slice(0,-1);
-    guardarCuota(x.v,x.cuota.nro,{monto:Math.round(((parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))*100)/100,abonos:rest,monto_original:rest.length?x.cuota.monto_original:undefined});
+    // Lo que falta sale del total de la cuota menos lo que sigue abonado; si no tiene total guardado, se le suma el abono que se deshace.
+    var totalC=parseFloat(x.cuota.monto_original)||0;
+    var abonadoRest=rest.reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0);
+    var nuevoMonto=Math.round((totalC>0?Math.max(0,totalC-abonadoRest):(parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))*100)/100;
+    if(!window.confirm("¿Deshacer el abono de "+fmt(ult.monto)+" del "+fmtDate(ult.fecha)+" de «"+x.v.concepto+"»?\n\n"+(ult.egreso_id?"El egreso que se había generado en 💰 Egresos se borra también (si ya no estaba, no pasa nada).":"No había egreso generado: en Egresos no se toca nada.")+"\nLa cuota vuelve a deber "+fmt(nuevoMonto)+"."))return;
+    if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
+    guardarCuota(x.v,x.cuota.nro,{monto:nuevoMonto,abonos:rest});
+    setPagando(null);
   }
   // Anular UNA deuda (un mes de un alquiler que se repite, o una cuota de un plan) sin borrar el resto: queda marcada como "anulada",
   // sin plata ni egreso, y sale de la deuda y de lo que vence. Se puede deshacer como cualquier pago.
@@ -19108,7 +19114,7 @@ function PanelVencimientos(p){
           </div>
           {(
             <div style={{marginBottom:10}}>
-              {abonosItem(pagando).length>0&&<div style={{fontSize:10.5,color:"#D4A017",marginBottom:5}}>Ya se abonó {fmt(abonosItem(pagando).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(pagando.cuota?(pagando.cuota.monto_original||pagando.cuota.monto):pagando.v.monto)}. Falta {fmt(montoItem(pagando))}.</div>}
+              {abonosItem(pagando).length>0&&<div style={{fontSize:10.5,color:"#D4A017",marginBottom:5}}>Ya se abonó {fmt(abonosItem(pagando).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(pagando.cuota?(pagando.cuota.monto_original||pagando.cuota.monto):pagando.v.monto)}. Falta {fmt(montoItem(pagando))}. <button type="button" onClick={function(){deshacerAbono(pagando);}} style={{background:"none",border:"1px solid #D4A01766",borderRadius:6,color:"#D4A017",fontSize:10,cursor:"pointer",padding:"2px 7px",marginLeft:4,fontFamily:"'Inter',sans-serif"}}>↩ deshacer el último abono ({fmt((abonosItem(pagando)[abonosItem(pagando).length-1]||{}).monto)})</button></div>}
               <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11.5,color:formPago.parcial?"#D4A017":"#8C8C8C",cursor:"pointer"}}>
                 <input type="checkbox" checked={!!formPago.parcial} onChange={function(e){var on=e.target.checked;setFormPago(function(f){return{...f,parcial:on};});}}/>
                 💰 Pago parcial: pago sólo una parte y el resto queda pendiente

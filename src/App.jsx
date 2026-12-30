@@ -18950,6 +18950,10 @@ function PanelVencimientos(p){
     if(monto<=0){alert("Poné el monto que se pagó.");return;}
     // Pago parcial de una cuota: se paga una parte, la cuota queda con lo que falta y el egreso es sólo de lo abonado.
     var esParcial=!!(formPago.parcial&&monto<base-0.009);
+    // Se paga menos que el monto sin haber tildado «Pago parcial»: antes se daba la cuota por pagada y desaparecía de la deuda. Se pregunta.
+    if(!formPago.parcial&&!formPago.yaCargado&&monto>0&&monto<base-0.009){
+      esParcial=window.confirm("Estás pagando "+fmt(monto)+" y la cuota/vencimiento es de "+fmt(base)+".\n\n¿Es un pago PARCIAL?\n\nAceptar: se paga "+fmt(monto)+" y queda debiendo "+fmt(base-monto)+".\nCancelar: se da por pagado completo con "+fmt(monto)+" (no queda deuda).");
+    }
     if(formPago.parcial&&!esParcial){alert("Para un pago parcial, lo que pagás tiene que ser menos que la cuota ("+fmt(base)+"). Si es el total, destildá «Pago parcial».");return;}
     var medios=pagosPago.filter(function(pg){return pg.medio&&(parseFloat(pg.monto)||0)>0;})
                         .map(function(pg){return {medio:pg.medio,monto:parseFloat(pg.monto)||0};});

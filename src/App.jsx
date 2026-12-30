@@ -18404,7 +18404,7 @@ function PanelVencimientos(p){
 
   var FORM_VACIO={local:LF,cuit:"c2",debito_cuenta:"",debito_cbu:"",concepto:"",area:"Administrativo",subramo:"",monto:"",recurrente:true,dia:"10",fecha:hoy,notas:"",cuotas:"",cuotas_previas:"",referencia:"",grupo:"otros"};
   var [form,setForm]=useState(FORM_VACIO);
-  var FORM_PAGO={fecha:hoy,monto:"",total:"",medio:"",facturado:false,facturacion:"",yaCargado:false,parcial:false};
+  var FORM_PAGO={fecha:hoy,monto:"",total:"",medio:"",facturado:false,facturacion:"",yaCargado:false,parcial:false,ajustar:false,totalReal:""};
   var [pagosPago,setPagosPago]=useState([{medio:"",monto:""}]);
   var [formPago,setFormPago]=useState(FORM_PAGO);
   var FORM_PLAN={concepto:"",nro_plan:"",local:p.localFijo||"l4",cuit:"c2",debito_cuenta:"",debito_cbu:"",pagadas:"",anticipoPagado:false,caduca_en:"3",dia_segundo:"26",dia_corrido:"12",anticipo:"",fechaAnticipo:hoy,cantidad:"12",montoCuota:"",dia:"16",mesInicio:mesCurrent,notas:""};
@@ -19000,6 +19000,19 @@ function PanelVencimientos(p){
     }
     setPagando(null);
   }
+  // La cuota subió por intereses: se carga cuánto vale hoy EN TOTAL (con la mora) y lo que falta pagar sale de restarle lo ya abonado.
+  // No toca los abonos ni sus egresos; sólo corrige el total de la cuota.
+  function ajustarTotalCuota(){
+    var x=pagando; if(!x||!x.cuota)return;
+    var total=parseFloat(formPago.totalReal)||0;
+    var abonado=(x.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0);
+    if(total<=0){alert("Poné cuánto vale la cuota en total, con los intereses.");return;}
+    if(total<abonado-0.009){alert("Ya se abonaron "+fmt(abonado)+": el total de la cuota no puede ser menor.");return;}
+    var falta=Math.round((total-abonado)*100)/100;
+    if(!window.confirm("La cuota pasa a valer "+fmt(total)+" en total"+(abonado>0?" (ya abonaste "+fmt(abonado)+")":"")+".\n\nQueda debiendo "+fmt(falta)+".\n\nLos abonos y sus egresos no se tocan. ¿Guardo?"))return;
+    guardarCuota(x.v,x.cuota.nro,{monto:falta,monto_original:total,monto_base:x.cuota.monto_base||x.cuota.monto_original||x.cuota.monto});
+    setPagando(null);
+  }
   // Deshacer el último abono parcial de una cuota: vuelve a sumarse a lo que falta y se borra el egreso que había generado.
   function deshacerAbono(x){
     var ab=(x.cuota&&x.cuota.abonos)||[]; var ult=ab[ab.length-1];
@@ -19077,6 +19090,20 @@ function PanelVencimientos(p){
                 <input type="checkbox" checked={!!formPago.parcial} onChange={function(e){var on=e.target.checked;setFormPago(function(f){return{...f,parcial:on};});}}/>
                 💰 Pago parcial: pago sólo una parte y el resto queda pendiente
               </label>
+              <div style={{marginTop:7}}>
+                <button type="button" onClick={function(){setFormPago(function(f){return{...f,ajustar:!f.ajustar,totalReal:f.totalReal||String(pagando.cuota.monto_original||"")};});}} style={{background:"none",border:"none",color:"#C1440E",fontSize:11,cursor:"pointer",padding:0,textDecoration:"underline",fontFamily:"'Inter',sans-serif"}}>📈 La cuota subió por intereses: corregir su total</button>
+                {formPago.ajustar&&(
+                  <div style={{background:"#1A0D0D",border:"1px solid #C1440E33",borderRadius:9,padding:"9px 11px",marginTop:6}}>
+                    <label style={{display:"block",fontSize:10,color:"#C1440E",textTransform:"uppercase",marginBottom:4}}>Cuánto vale la cuota en total, con intereses</label>
+                    <div style={{display:"flex",gap:7,alignItems:"center",flexWrap:"wrap"}}>
+                      <input type="number" value={formPago.totalReal} onChange={function(e){var v=e.target.value;setFormPago(function(f){return{...f,totalReal:v};});}} placeholder="ej. 2050000" style={{...INP,maxWidth:170}}/>
+                      <button type="button" onClick={ajustarTotalCuota} style={{padding:"7px 12px",borderRadius:7,border:"none",background:"#C1440E",color:"#fff",fontWeight:700,fontSize:11,cursor:"pointer"}}>Guardar total</button>
+                      {(function(){var tr=parseFloat(formPago.totalReal)||0, ab=(pagando.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0);return tr>0?<span style={{fontSize:11,color:"#9A9A9A"}}>Abonado {fmt(ab)} · quedaría debiendo <b style={{color:"#F0EDE8"}}>{fmt(Math.max(0,tr-ab))}</b></span>:null;})()}
+                    </div>
+                    <div style={{fontSize:9.5,color:"#8A5050",marginTop:5,lineHeight:1.5}}>No borra nada: los abonos que ya hiciste y sus egresos quedan igual. Sólo cambia cuánto falta pagar.</div>
+                  </div>
+                )}
+              </div>
               {formPago.parcial&&<div style={{fontSize:10,color:"#8C8C8C",marginTop:4,lineHeight:1.5}}>Poné en <b style={{color:"#C8C8C8"}}>Cuánto pago ahora</b> lo que pagás (menos que {fmt(parseFloat(formPago.monto)||0)}). Esa parte sale como egreso y la cuota queda debiendo la diferencia.</div>}
             </div>
           )}

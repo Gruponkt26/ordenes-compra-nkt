@@ -23466,6 +23466,7 @@ function PanelCuentaCorrienteSocios(p){
   var ACC="#3A7D44";
   var [filtroLocal,setFiltroLocal]=useState("all");
   var [abierto,setAbierto]=useState(null);
+  var [movAbierto,setMovAbierto]=useState(null);   // el movimiento del que se está viendo el detalle
   // Histórico completo, no lo recorta ninguna fecha: un saldo acumulado que solo mirara un mes no diría nada. Sí respeta el local.
   var ctaCorriente=(function(){
     var mapa={};
@@ -23551,9 +23552,23 @@ function PanelCuentaCorrienteSocios(p){
                   <div style={{background:"#080808",borderRadius:8,padding:"6px 10px",margin:"2px 0 6px"}}>
                     {movsDe(c.nombre).map(function(mv){
                       var esAp=mv.tipo==="aporte", x=mv.x, loc=getLocal(x.local)||{};
-                      return <div key={mv.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10.5,padding:"3px 0",borderTop:"1px solid #121212"}}>
-                        <span style={{color:"#9A9A9A",minWidth:0}}>{esAp?"🤝":"💼"} {fmtDate(mv.fecha)} · {x.clase==="bien"?"📦 "+(x.bien||"Bien mueble"):(esAp?x.tipo_aporte:x.tipo_retiro)} · {loc.emoji||""} {loc.nombre||""}</span>
-                        <b style={{color:esAp?ACC:"#8B2FC9",whiteSpace:"nowrap"}}>{esAp?"+":"−"}${Math.round(parseFloat(x.monto)||0).toLocaleString("es-AR")}</b>
+                      var ab=movAbierto===mv.id, cta=getLocal(x.local_cuenta||x.local)||{};
+                      var cot=parseFloat(x.cotizacion)||0, usd=tieneCotizacion(x)?usdDeMov(x):null;
+                      var fila=function(et,val){ return val?<div style={{display:"flex",gap:8,fontSize:10.5,padding:"1px 0"}}><span style={{color:"#6E6E6E",width:92,flexShrink:0}}>{et}</span><span style={{color:"#C8C8C8",minWidth:0,wordBreak:"break-word"}}>{val}</span></div>:null; };
+                      return <div key={mv.id} style={{borderTop:"1px solid #121212"}}>
+                        <div onClick={function(e){e.stopPropagation();setMovAbierto(ab?null:mv.id);}} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10.5,padding:"3px 0",cursor:"pointer"}}>
+                          <span style={{color:"#9A9A9A",minWidth:0}}>{ab?"▾":"▸"} {esAp?"🤝":"💼"} {fmtDate(mv.fecha)} · {x.clase==="bien"?"📦 "+(x.bien||"Bien mueble"):(esAp?x.tipo_aporte:x.tipo_retiro)} · {loc.emoji||""} {loc.nombre||""}</span>
+                          <b style={{color:esAp?ACC:"#8B2FC9",whiteSpace:"nowrap"}}>{esAp?"+":"−"}${Math.round(parseFloat(x.monto)||0).toLocaleString("es-AR")}</b>
+                        </div>
+                        {ab&&<div onClick={function(e){e.stopPropagation();}} style={{background:"#0C0C0C",borderRadius:8,padding:"7px 10px",margin:"2px 0 6px",borderLeft:"2px solid "+(esAp?ACC:"#8B2FC9")}}>
+                          {fila(esAp?"Para qué se aportó":"Por qué se retiró",x.notas?x.notas:"Sin motivo ni nota cargada")}
+                          {fila("Medio",x.clase==="bien"?"📦 Bien mueble"+(x.bien?" · "+x.bien:""):(esAp?x.tipo_aporte:x.tipo_retiro))}
+                          {fila("Local",(loc.emoji||"")+" "+(loc.nombre||""))}
+                          {(x.local_cuenta&&x.local_cuenta!==x.local)?fila("Cuenta de",(cta.emoji||"")+" "+(cta.nombre||"")):null}
+                          {fila("Fecha",fmtDate(mv.fecha))}
+                          {cot>0?fila("Dólar blue","$"+Math.round(cot).toLocaleString("es-AR")+(usd!=null?" · equivale a US$ "+Math.round(usd).toLocaleString("es-AR"):"")):fila("Dólar blue","Sin cotización cargada")}
+                          {fila("Cargado por",(x.usuario||"")+(x.created_at?" · "+fmtDateTime(x.created_at):""))}
+                        </div>}
                       </div>;
                     })}
                   </div>

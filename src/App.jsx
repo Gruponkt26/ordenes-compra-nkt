@@ -13029,6 +13029,8 @@ function egresosDe(v){
   var ids=[];
   (Array.isArray(v.cuotas_plan)?v.cuotas_plan:[]).forEach(function(c){
     if(c.pago&&c.pago.egreso_id)ids.push(c.pago.egreso_id);
+    // Los abonos parciales de una cuota también generan su egreso: sin esto figuraban como "huérfanos" y se podían borrar con el 🧹.
+    (Array.isArray(c.abonos)?c.abonos:[]).forEach(function(ab){ if(ab&&ab.egreso_id)ids.push(ab.egreso_id); });
   });
   (Array.isArray(v.pagos)?v.pagos:[]).forEach(function(pg){
     if(pg&&pg.egreso_id)ids.push(pg.egreso_id);

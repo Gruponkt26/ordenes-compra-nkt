@@ -18404,7 +18404,7 @@ function PanelVencimientos(p){
 
   var FORM_VACIO={local:LF,cuit:"c2",debito_cuenta:"",debito_cbu:"",concepto:"",area:"Administrativo",subramo:"",monto:"",recurrente:true,dia:"10",fecha:hoy,notas:"",cuotas:"",cuotas_previas:"",referencia:"",grupo:"otros"};
   var [form,setForm]=useState(FORM_VACIO);
-  var FORM_PAGO={fecha:hoy,monto:"",total:"",medio:"",facturado:false,facturacion:"",yaCargado:false};
+  var FORM_PAGO={fecha:hoy,monto:"",total:"",medio:"",facturado:false,facturacion:"",yaCargado:false,parcial:false};
   var [pagosPago,setPagosPago]=useState([{medio:"",monto:""}]);
   var [formPago,setFormPago]=useState(FORM_PAGO);
   var FORM_PLAN={concepto:"",nro_plan:"",local:p.localFijo||"l4",cuit:"c2",debito_cuenta:"",debito_cbu:"",pagadas:"",anticipoPagado:false,caduca_en:"3",dia_segundo:"26",dia_corrido:"12",anticipo:"",fechaAnticipo:hoy,cantidad:"12",montoCuota:"",dia:"16",mesInicio:mesCurrent,notas:""};
@@ -18941,6 +18941,10 @@ function PanelVencimientos(p){
     var monto=totalAPagar();
     var interes=Math.max(0,monto-base);
     if(monto<=0){alert("Poné el monto que se pagó.");return;}
+    // Pago parcial de una cuota: se paga una parte, la cuota queda con lo que falta y el egreso es sólo de lo abonado.
+    var esParcial=!!(formPago.parcial&&x.cuota&&monto<base-0.009);
+    if(formPago.parcial&&!x.cuota){alert("El pago parcial sirve para las cuotas de un plan o crédito. Este vencimiento se paga completo.");return;}
+    if(formPago.parcial&&x.cuota&&!esParcial){alert("Para un pago parcial, lo que pagás tiene que ser menos que la cuota ("+fmt(base)+"). Si es el total, destildá «Pago parcial».");return;}
     var medios=pagosPago.filter(function(pg){return pg.medio&&(parseFloat(pg.monto)||0)>0;})
                         .map(function(pg){return {medio:pg.medio,monto:parseFloat(pg.monto)||0};});
     if(!formPago.yaCargado){
@@ -18979,7 +18983,13 @@ function PanelVencimientos(p){
       medio:medios.length===0?"":(medios.length===1?medios[0].medio:"Varios medios"),
       medios:medios,
       facturado:!!formPago.facturado,facturacion:formPago.facturado?formPago.facturacion:"",egreso_id:egresoId};
-    if(x.cuota){
+    if(esParcial){
+      var abonosPrev=x.cuota.abonos||[];
+      guardarCuota(x.v,x.cuota.nro,{
+        monto:Math.round((base-monto)*100)/100, monto_original:x.cuota.monto_original||base,
+        abonos:abonosPrev.concat([{fecha:formPago.fecha,monto:monto,medio:datosPago.medio,egreso_id:egresoId}])
+      });
+    }else if(x.cuota){
       guardarCuota(x.v,x.cuota.nro,{pago:datosPago});
     }else{
       // Un vencimiento de una sola vez se paga en el período de su fecha, aunque se pague desde otro mes.
@@ -18989,6 +18999,15 @@ function PanelVencimientos(p){
       onSave({...x.v,pagos:pagos});
     }
     setPagando(null);
+  }
+  // Deshacer el último abono parcial de una cuota: vuelve a sumarse a lo que falta y se borra el egreso que había generado.
+  function deshacerAbono(x){
+    var ab=(x.cuota&&x.cuota.abonos)||[]; var ult=ab[ab.length-1];
+    if(!ult)return;
+    if(!window.confirm("¿Deshacer el abono de "+fmt(ult.monto)+" del "+fmtDate(ult.fecha)+" de «"+x.v.concepto+"»?\n\n"+(ult.egreso_id?"El egreso que se había generado en 💰 Egresos se borra también.":"No había egreso generado: en Egresos no se toca nada.")+"\nLa cuota vuelve a deber "+fmt((parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))+"."))return;
+    if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
+    var rest=ab.slice(0,-1);
+    guardarCuota(x.v,x.cuota.nro,{monto:Math.round(((parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))*100)/100,abonos:rest,monto_original:rest.length?x.cuota.monto_original:undefined});
   }
   // Anular UNA deuda (un mes de un alquiler que se repite, o una cuota de un plan) sin borrar el resto: queda marcada como "anulada",
   // sin plata ni egreso, y sale de la deuda y de lo que vence. Se puede deshacer como cualquier pago.
@@ -19041,16 +19060,26 @@ function PanelVencimientos(p){
               <input type="date" value={formPago.fecha} onChange={function(e){setFormPago(function(f){return{...f,fecha:e.target.value};});}} style={INP}/>
             </div>
             <div>
-              <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>{vencidoPago?"Monto de la cuota":"Monto pagado"}</label>
+              <label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:5}}>{(vencidoPago||formPago.parcial)?"Monto de la cuota":"Monto pagado"}</label>
               <input type="number" value={formPago.monto} onChange={function(e){cambiarMontoPago(e.target.value);}} style={INP}/>
             </div>
-            {vencidoPago&&(
+            {(vencidoPago||formPago.parcial)&&(
               <div>
-                <label style={{display:"block",fontSize:10,color:"#C1440E",textTransform:"uppercase",marginBottom:5}}>Valor real a pagar</label>
+                <label style={{display:"block",fontSize:10,color:formPago.parcial?"#D4A017":"#C1440E",textTransform:"uppercase",marginBottom:5}}>{formPago.parcial?"Cuánto pago ahora":"Valor real a pagar"}</label>
                 <input type="number" value={formPago.total} onChange={function(e){cambiarTotalPago(e.target.value);}} placeholder="lo que hay que pagar hoy" style={{...INP,borderColor:interesDelPago()>0?"#C1440E66":"#2A2A2A"}}/>
               </div>
             )}
           </div>
+          {pagando.cuota&&(
+            <div style={{marginBottom:10}}>
+              {(pagando.cuota.abonos||[]).length>0&&<div style={{fontSize:10.5,color:"#D4A017",marginBottom:5}}>Ya se abonó {fmt((pagando.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(pagando.cuota.monto_original||pagando.cuota.monto)}. Falta {fmt(pagando.cuota.monto)}.</div>}
+              <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11.5,color:formPago.parcial?"#D4A017":"#8C8C8C",cursor:"pointer"}}>
+                <input type="checkbox" checked={!!formPago.parcial} onChange={function(e){var on=e.target.checked;setFormPago(function(f){return{...f,parcial:on};});}}/>
+                💰 Pago parcial: pago sólo una parte y el resto queda pendiente
+              </label>
+              {formPago.parcial&&<div style={{fontSize:10,color:"#8C8C8C",marginTop:4,lineHeight:1.5}}>Poné en <b style={{color:"#C8C8C8"}}>Cuánto pago ahora</b> lo que pagás (menos que {fmt(parseFloat(formPago.monto)||0)}). Esa parte sale como egreso y la cuota queda debiendo la diferencia.</div>}
+            </div>
+          )}
           {vencidoPago&&(
             <div style={{background:"#1A0808",border:"1px solid #C1440E33",borderRadius:9,padding:"10px 12px",marginBottom:10}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,flexWrap:"wrap"}}>
@@ -19066,6 +19095,7 @@ function PanelVencimientos(p){
                 <span style={{fontSize:12,color:"#888"}}>
                   {(function(){
                     var base=parseFloat(formPago.monto)||0, inte=interesDelPago(), tot=totalAPagar();
+                    if(formPago.parcial&&tot<base)return <span style={{color:"#D4A017"}}>Pago parcial: se paga {fmt(tot)} y la cuota queda debiendo {fmt(base-tot)}.</span>;
                     if(tot<base)return <span style={{color:"#D4A017"}}>El valor a pagar es menor que la cuota: se guarda {fmt(tot)}, sin intereses.</span>;
                     if(inte<=0)return <span>Sin intereses · <b style={{color:"#F0EDE8",fontSize:14}}>{fmt(tot)}</b></span>;
                     return <span>Cuota {fmt(base)} + <b style={{color:"#C1440E"}}>intereses {fmt(inte)}</b> ({Math.round(inte/base*1000)/10}%) = <b style={{color:"#F0EDE8",fontSize:14}}>{fmt(tot)}</b></span>;
@@ -19200,10 +19230,11 @@ function PanelVencimientos(p){
                   <div key={x.v.id+"_"+(x.cuota?x.cuota.nro:x.periodo)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"6px 0",borderTop:i===0?"none":"1px solid #2A1410"}}>
                     <div style={{minWidth:0}}>
                       <div style={{fontSize:12,color:"#F0EDE8",fontWeight:600}}>{x.txt}</div>
-                      <div style={{fontSize:10,color:"#8A5A5A"}}>venció {fmtDate(x.fecha)} · hace {Math.abs(x.dias)} día{Math.abs(x.dias)===1?"":"s"}</div>
+                      <div style={{fontSize:10,color:"#8A5A5A"}}>venció {fmtDate(x.fecha)} · hace {Math.abs(x.dias)} día{Math.abs(x.dias)===1?"":"s"}{x.cuota&&(x.cuota.abonos||[]).length>0?<span style={{color:"#D4A017"}}> · 💰 abonado {fmt((x.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(x.cuota.monto_original||x.cuota.monto)}</span>:null}</div>
                     </div>
                     <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
                       <span style={{fontSize:13,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmt(x.cuota?x.cuota.monto:x.v.monto)}</span>
+                      {x.cuota&&(x.cuota.abonos||[]).length>0&&<button onClick={function(){deshacerAbono(x);}} title="Deshacer el último abono parcial" style={{background:"none",border:"1px solid #D4A01766",borderRadius:6,color:"#D4A017",fontSize:10,cursor:"pointer",padding:"4px 7px",fontFamily:"'Inter',sans-serif"}}>↩ abono</button>}
                       <button onClick={function(){ if(x.periodo)setMesFiltro(x.periodo); abrirPago(x); }} style={{background:"#3A7D44",border:"none",borderRadius:6,color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer",padding:"5px 10px",fontFamily:"'Inter',sans-serif"}}>✓ Pagar</button>
                       <button onClick={function(){
                           // Una deuda suelta se borra directo. Si forma parte de una serie (alquiler que se repite, plan en cuotas) se ofrece primero

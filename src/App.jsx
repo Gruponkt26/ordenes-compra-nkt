@@ -13150,9 +13150,12 @@ function armarCuotas(opts){
   return out;
 }
 
+// Un abono parcial a un vencimiento (no a una cuota) se guarda en v.pagos con abono:true: no es el pago del período, es una parte.
 function pagoDelPeriodo(v, mes){
-  return (v.pagos||[]).find(function(p){return p.periodo===mes;})||null;
+  return (v.pagos||[]).find(function(p){return p.periodo===mes&&!p.abono;})||null;
 }
+function abonosDelPeriodo(v, mes){ return (v.pagos||[]).filter(function(p){return p.abono&&p.periodo===mes;}); }
+function abonadoDelPeriodo(v, mes){ return abonosDelPeriodo(v,mes).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0); }
 // Cuántas cuotas lleva pagadas y cuántas faltan. Las pagadas no se cargan a mano: son las
 // que se fueron marcando pagadas acá, más las que ya venían pagas cuando se cargó el
 // vencimiento. Un contador a mano se desincroniza al primer olvido; esto no puede.
@@ -13160,7 +13163,7 @@ function cuotasDe(v){
   var total=parseInt(v.cuotas||0,10)||0;
   if(total<=0)return null;
   var previas=parseInt(v.cuotas_previas||0,10)||0;
-  var pagadas=previas+((v.pagos||[]).filter(function(pg){return !pg.anulado;}).length);
+  var pagadas=previas+((v.pagos||[]).filter(function(pg){return !pg.anulado&&!pg.abono;}).length);
   return {total:total,previas:previas,pagadas:Math.min(pagadas,total),faltan:Math.max(0,total-pagadas),completo:pagadas>=total};
 }
 
@@ -13213,7 +13216,7 @@ function avisosVencimientos(vencimientos, diasAviso){
     if(fecha>limite)return; // todavía falta: no es un aviso
     out.push({v:v,cuota:cuota,fecha:fecha,
       dias:Math.round((new Date(fecha+"T00:00:00")-new Date(hoy+"T00:00:00"))/86400000),
-      monto:parseFloat((cuota?cuota.monto:v.monto)||0)});
+      monto:cuota?(parseFloat(cuota.monto)||0):Math.max(0,(parseFloat(v.monto)||0)-abonadoDelPeriodo(v,periodoDe(fecha)))});
   }
   function mesSiguiente(mes){
     var pr=String(mes).split("-");
@@ -18634,7 +18637,7 @@ function PanelVencimientos(p){
     var fv=fechaVencimiento(v,mesFiltro);
     var pago=pagoDelPeriodo(v,mesFiltro);
     var dias=fv?Math.round((new Date(fv+"T00:00:00")-new Date(hoy+"T00:00:00"))/86400000):null;
-    return {v:v,cuota:null,fecha:fv,pago:pago,dias:dias};
+    return {v:v,cuota:null,fecha:fv,pago:pago,dias:dias,periodo:v.recurrente?mesFiltro:periodoDe(v.fecha)};
   }).concat(planesDelMes).sort(function(a,b){return (a.fecha||"").localeCompare(b.fecha||"");})
     // En la pestaña Vencimientos de un local, lo que ya venció sin pagar pasa a la pestaña Deuda.
     .filter(function(x){ return !(p.modo==="proximos"&&!x.pago&&x.dias!==null&&x.dias<0); });
@@ -18649,7 +18652,11 @@ function PanelVencimientos(p){
   // una fila suelta: el listado de abajo es lo que no es un plan. Los totales del mes siguen
   // contando todo, planes incluidos.
   var sueltosDelMes=delMes2.filter(function(x){ return !x.cuota; });
-  function montoDe(x){ return parseFloat((x.pago&&x.pago.monto)||(x.cuota?x.cuota.monto:x.v.monto)||0); }
+  // Lo que falta pagar de un vencimiento o cuota: el monto menos lo ya abonado en partes.
+  function periodoItem(x){ return x.periodo||(x.v.recurrente?mesFiltro:periodoDe(x.v.fecha)); }
+  function abonosItem(x){ return x.cuota?(x.cuota.abonos||[]):abonosDelPeriodo(x.v,periodoItem(x)); }
+  function montoItem(x){ return x.cuota?(parseFloat(x.cuota.monto)||0):Math.max(0,(parseFloat(x.v.monto)||0)-abonadoDelPeriodo(x.v,periodoItem(x))); }
+  function montoDe(x){ return parseFloat((x.pago&&x.pago.monto)||montoItem(x)||0); }
   var totalMes=delMes2.reduce(function(a,x){return a+montoDe(x);},0);
   var pagado=delMes2.filter(function(x){return x.pago;}).reduce(function(a,x){return a+parseFloat(x.pago.monto||0);},0);
   var pendiente=delMes2.filter(function(x){return !x.pago;}).reduce(function(a,x){return a+montoDe(x);},0);
@@ -18894,7 +18901,7 @@ function PanelVencimientos(p){
   }
 
   function abrirPago(x){
-    var monto=(x.cuota?x.cuota.monto:x.v.monto)||"";
+    var monto=montoItem(x)||"";
     setPagando(x);
     // La fecha del pago arranca en hoy, no en la del vencimiento: lo que se paga en un mes tiene que
     // quedar en ese mes en Egresos, aunque corresponda a un vencimiento de antes. Se puede cambiar.
@@ -18942,9 +18949,8 @@ function PanelVencimientos(p){
     var interes=Math.max(0,monto-base);
     if(monto<=0){alert("Poné el monto que se pagó.");return;}
     // Pago parcial de una cuota: se paga una parte, la cuota queda con lo que falta y el egreso es sólo de lo abonado.
-    var esParcial=!!(formPago.parcial&&x.cuota&&monto<base-0.009);
-    if(formPago.parcial&&!x.cuota){alert("El pago parcial sirve para las cuotas de un plan o crédito. Este vencimiento se paga completo.");return;}
-    if(formPago.parcial&&x.cuota&&!esParcial){alert("Para un pago parcial, lo que pagás tiene que ser menos que la cuota ("+fmt(base)+"). Si es el total, destildá «Pago parcial».");return;}
+    var esParcial=!!(formPago.parcial&&monto<base-0.009);
+    if(formPago.parcial&&!esParcial){alert("Para un pago parcial, lo que pagás tiene que ser menos que la cuota ("+fmt(base)+"). Si es el total, destildá «Pago parcial».");return;}
     var medios=pagosPago.filter(function(pg){return pg.medio&&(parseFloat(pg.monto)||0)>0;})
                         .map(function(pg){return {medio:pg.medio,monto:parseFloat(pg.monto)||0};});
     if(!formPago.yaCargado){
@@ -18991,10 +18997,14 @@ function PanelVencimientos(p){
       });
     }else if(x.cuota){
       guardarCuota(x.v,x.cuota.nro,{pago:datosPago});
+    }else if(esParcial){
+      // Vencimiento suelto o mes de un alquiler: el abono queda en sus pagos, marcado como parte; el mes sigue impago por la diferencia.
+      var perAb=(!x.v.recurrente&&x.v.fecha)?periodoDe(x.v.fecha):mesFiltro;
+      onSave({...x.v,pagos:(x.v.pagos||[]).concat([{periodo:perAb,abono:true,fecha:formPago.fecha,monto:monto,medio:datosPago.medio,medios:medios,egreso_id:egresoId}])});
     }else{
       // Un vencimiento de una sola vez se paga en el período de su fecha, aunque se pague desde otro mes.
       var periodoPago=(!x.v.recurrente&&x.v.fecha)?periodoDe(x.v.fecha):mesFiltro;
-      var pagos=(x.v.pagos||[]).filter(function(pg){return pg.periodo!==periodoPago;});
+      var pagos=(x.v.pagos||[]).filter(function(pg){return pg.periodo!==periodoPago||pg.abono;});
       pagos.push({periodo:periodoPago,...datosPago});
       onSave({...x.v,pagos:pagos});
     }
@@ -19015,8 +19025,15 @@ function PanelVencimientos(p){
   }
   // Deshacer el último abono parcial de una cuota: vuelve a sumarse a lo que falta y se borra el egreso que había generado.
   function deshacerAbono(x){
-    var ab=(x.cuota&&x.cuota.abonos)||[]; var ult=ab[ab.length-1];
+    var ab=abonosItem(x); var ult=ab[ab.length-1];
     if(!ult)return;
+    if(!x.cuota){
+      if(!window.confirm("¿Deshacer el abono de "+fmt(ult.monto)+" del "+fmtDate(ult.fecha)+" de «"+x.v.concepto+"»?\n\n"+(ult.egreso_id?"El egreso que se había generado en 💰 Egresos se borra también.":"No había egreso generado: en Egresos no se toca nada.")))return;
+      if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
+      var idx=(x.v.pagos||[]).lastIndexOf(ult);
+      onSave({...x.v,pagos:(x.v.pagos||[]).filter(function(_,i){return i!==idx;})});
+      return;
+    }
     if(!window.confirm("¿Deshacer el abono de "+fmt(ult.monto)+" del "+fmtDate(ult.fecha)+" de «"+x.v.concepto+"»?\n\n"+(ult.egreso_id?"El egreso que se había generado en 💰 Egresos se borra también.":"No había egreso generado: en Egresos no se toca nada.")+"\nLa cuota vuelve a deber "+fmt((parseFloat(x.cuota.monto)||0)+(parseFloat(ult.monto)||0))+"."))return;
     if(ult.egreso_id&&onDeleteEgreso)onDeleteEgreso(ult.egreso_id);
     var rest=ab.slice(0,-1);
@@ -19028,7 +19045,7 @@ function PanelVencimientos(p){
     var pagoAnulado={fecha:hoy,monto:0,base:0,interes:0,medio:"",medios:[],facturado:false,facturacion:"",egreso_id:null,anulado:true};
     if(x.cuota){ guardarCuota(x.v,x.cuota.nro,{pago:pagoAnulado}); return; }
     var per=x.periodo||periodoDe(x.v.fecha);
-    var pagos=(x.v.pagos||[]).filter(function(pg){return pg.periodo!==per;});
+    var pagos=(x.v.pagos||[]).filter(function(pg){return pg.periodo!==per||pg.abono;});
     pagos.push({periodo:per,...pagoAnulado});
     onSave({...x.v,pagos:pagos});
   }
@@ -19041,7 +19058,7 @@ function PanelVencimientos(p){
       +(egresoId?"El egreso que se había generado en 💰 Egresos se borra también.":"No había egreso generado: el pago estaba cargado a mano, así que en Egresos no se toca nada.")))return;
     if(egresoId&&onDeleteEgreso)onDeleteEgreso(egresoId);
     if(x.cuota){ guardarCuota(x.v,x.cuota.nro,{pago:null}); return; }
-    onSave({...x.v,pagos:(x.v.pagos||[]).filter(function(pg){return pg.periodo!==mesFiltro;})});
+    onSave({...x.v,pagos:(x.v.pagos||[]).filter(function(pg){return pg.periodo!==mesFiltro||pg.abono;})});
   }
 
   function estado(x){
@@ -19083,14 +19100,14 @@ function PanelVencimientos(p){
               </div>
             )}
           </div>
-          {pagando.cuota&&(
+          {(
             <div style={{marginBottom:10}}>
-              {(pagando.cuota.abonos||[]).length>0&&<div style={{fontSize:10.5,color:"#D4A017",marginBottom:5}}>Ya se abonó {fmt((pagando.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(pagando.cuota.monto_original||pagando.cuota.monto)}. Falta {fmt(pagando.cuota.monto)}.</div>}
+              {abonosItem(pagando).length>0&&<div style={{fontSize:10.5,color:"#D4A017",marginBottom:5}}>Ya se abonó {fmt(abonosItem(pagando).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(pagando.cuota?(pagando.cuota.monto_original||pagando.cuota.monto):pagando.v.monto)}. Falta {fmt(montoItem(pagando))}.</div>}
               <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11.5,color:formPago.parcial?"#D4A017":"#8C8C8C",cursor:"pointer"}}>
                 <input type="checkbox" checked={!!formPago.parcial} onChange={function(e){var on=e.target.checked;setFormPago(function(f){return{...f,parcial:on};});}}/>
                 💰 Pago parcial: pago sólo una parte y el resto queda pendiente
               </label>
-              <div style={{marginTop:7}}>
+              {pagando.cuota&&<div style={{marginTop:7}}>
                 <button type="button" onClick={function(){setFormPago(function(f){return{...f,ajustar:!f.ajustar,totalReal:f.totalReal||String(pagando.cuota.monto_original||"")};});}} style={{background:"none",border:"none",color:"#C1440E",fontSize:11,cursor:"pointer",padding:0,textDecoration:"underline",fontFamily:"'Inter',sans-serif"}}>📈 La cuota subió por intereses: corregir su total</button>
                 {formPago.ajustar&&(
                   <div style={{background:"#1A0D0D",border:"1px solid #C1440E33",borderRadius:9,padding:"9px 11px",marginTop:6}}>
@@ -19103,7 +19120,7 @@ function PanelVencimientos(p){
                     <div style={{fontSize:9.5,color:"#8A5050",marginTop:5,lineHeight:1.5}}>No borra nada: los abonos que ya hiciste y sus egresos quedan igual. Sólo cambia cuánto falta pagar.</div>
                   </div>
                 )}
-              </div>
+              </div>}
               {formPago.parcial&&<div style={{fontSize:10,color:"#8C8C8C",marginTop:4,lineHeight:1.5}}>Poné en <b style={{color:"#C8C8C8"}}>Cuánto pago ahora</b> lo que pagás (menos que {fmt(parseFloat(formPago.monto)||0)}). Esa parte sale como egreso y la cuota queda debiendo la diferencia.</div>}
             </div>
           )}
@@ -19213,7 +19230,7 @@ function PanelVencimientos(p){
       itemsD.push({v:v,cuota:null,fecha:v.fecha,pago:null,periodo:periodoDe(v.fecha),dias:Math.round((new Date(v.fecha+"T00:00:00")-new Date(hoy+"T00:00:00"))/86400000),txt:v.concepto});
     });
     itemsD.sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha));});
-    var totD=itemsD.reduce(function(a,x){return a+(parseFloat(x.cuota?x.cuota.monto:x.v.monto)||0);},0);
+    var totD=itemsD.reduce(function(a,x){return a+montoItem(x);},0);
     return(
       <div style={{fontFamily:"'Inter',sans-serif"}}>
         {modalPago()}
@@ -19245,7 +19262,7 @@ function PanelVencimientos(p){
         ):GRUPOS_VENC.filter(function(g){return itemsD.some(function(x){return grupoIdDe(x.v)===g.id;});}).map(function(g0){
           var g=grupoDeL(g0.id);
           var delG=itemsD.filter(function(x){return grupoIdDe(x.v)===g.id;});
-          var totG=delG.reduce(function(a,x){return a+(parseFloat(x.cuota?x.cuota.monto:x.v.monto)||0);},0);
+          var totG=delG.reduce(function(a,x){return a+montoItem(x);},0);
           return(
             <div key={g.id} style={{background:"#140807",border:"1px solid #C1440E44",borderRadius:12,padding:"11px 13px",marginBottom:10}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:6}}>
@@ -19257,11 +19274,11 @@ function PanelVencimientos(p){
                   <div key={x.v.id+"_"+(x.cuota?x.cuota.nro:x.periodo)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"6px 0",borderTop:i===0?"none":"1px solid #2A1410"}}>
                     <div style={{minWidth:0}}>
                       <div style={{fontSize:12,color:"#F0EDE8",fontWeight:600}}>{x.txt}</div>
-                      <div style={{fontSize:10,color:"#8A5A5A"}}>venció {fmtDate(x.fecha)} · hace {Math.abs(x.dias)} día{Math.abs(x.dias)===1?"":"s"}{x.cuota&&(x.cuota.abonos||[]).length>0?<span style={{color:"#D4A017"}}> · 💰 abonado {fmt((x.cuota.abonos||[]).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(x.cuota.monto_original||x.cuota.monto)}</span>:null}</div>
+                      <div style={{fontSize:10,color:"#8A5A5A"}}>venció {fmtDate(x.fecha)} · hace {Math.abs(x.dias)} día{Math.abs(x.dias)===1?"":"s"}{abonosItem(x).length>0?<span style={{color:"#D4A017"}}> · 💰 abonado {fmt(abonosItem(x).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(x.cuota?(x.cuota.monto_original||x.cuota.monto):x.v.monto)}</span>:null}</div>
                     </div>
                     <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
-                      <span style={{fontSize:13,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmt(x.cuota?x.cuota.monto:x.v.monto)}</span>
-                      {x.cuota&&(x.cuota.abonos||[]).length>0&&<button onClick={function(){deshacerAbono(x);}} title="Deshacer el último abono parcial" style={{background:"none",border:"1px solid #D4A01766",borderRadius:6,color:"#D4A017",fontSize:10,cursor:"pointer",padding:"4px 7px",fontFamily:"'Inter',sans-serif"}}>↩ abono</button>}
+                      <span style={{fontSize:13,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmt(montoItem(x))}</span>
+                      {abonosItem(x).length>0&&<button onClick={function(){deshacerAbono(x);}} title="Deshacer el último abono parcial" style={{background:"none",border:"1px solid #D4A01766",borderRadius:6,color:"#D4A017",fontSize:10,cursor:"pointer",padding:"4px 7px",fontFamily:"'Inter',sans-serif"}}>↩ abono</button>}
                       <button onClick={function(){ if(x.periodo)setMesFiltro(x.periodo); abrirPago(x); }} style={{background:"#3A7D44",border:"none",borderRadius:6,color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer",padding:"5px 10px",fontFamily:"'Inter',sans-serif"}}>✓ Pagar</button>
                       <button onClick={function(){
                           // Una deuda suelta se borra directo. Si forma parte de una serie (alquiler que se repite, plan en cuotas) se ofrece primero
@@ -20607,7 +20624,7 @@ function PanelVencimientos(p){
         });
         if(items.length===0)return null;
         items.sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha));});
-        var total=items.reduce(function(a,x){return a+(parseFloat(x.cuota?x.cuota.monto:x.v.monto)||0);},0);
+        var total=items.reduce(function(a,x){return a+montoItem(x);},0);
         return(
           <div style={{background:"#140807",border:"1px solid #C1440E55",borderRadius:12,padding:"11px 13px",marginBottom:12}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:6}}>
@@ -20623,7 +20640,7 @@ function PanelVencimientos(p){
                     <div style={{fontSize:10,color:"#8A5A5A"}}>{g.corto} · venció {fmtDate(x.fecha)} · hace {Math.abs(x.dias)} día{Math.abs(x.dias)===1?"":"s"}</div>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
-                    <span style={{fontSize:13,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmt(x.cuota?x.cuota.monto:x.v.monto)}</span>
+                    <span style={{fontSize:13,fontWeight:800,color:"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{fmt(montoItem(x))}</span>
                     <SelectorRubro v={x.v}/>
                     <button onClick={function(){abrirPago(x);}} style={{background:"#3A7D44",border:"none",borderRadius:6,color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer",padding:"5px 10px",fontFamily:"'Inter',sans-serif"}}>✓ Pagar</button>
                   </div>
@@ -20730,6 +20747,7 @@ function PanelVencimientos(p){
                       {x.v.recurrente?" · todos los meses":" · una vez"}
                     </div>
                     <div style={{fontSize:10,color:e.color,marginTop:3,fontWeight:700}}>{e.txt}</div>
+                    {!x.pago&&abonosItem(x).length>0&&<div style={{fontSize:10,color:"#D4A017",marginTop:2}}>💰 Abonado {fmt(abonosItem(x).reduce(function(a,b){return a+(parseFloat(b.monto)||0);},0))} de {fmt(x.cuota?(x.cuota.monto_original||x.cuota.monto):x.v.monto)} · falta {fmt(montoItem(x))}</div>}
                     {x.v.debito_cuenta&&!x.pago&&<div style={{fontSize:10,color:"#1A6B8A",marginTop:2}}>🔁 Se debita de {etiquetaCuenta(x.v.debito_cuenta)}{x.v.debito_cbu?" · "+x.v.debito_cbu:""}</div>}
                     {x.pago&&<div style={{fontSize:10,color:"#3A7D4499",marginTop:2}}>Pagado el {fmtDate(x.pago.fecha)}{(x.pago.medios&&x.pago.medios.length>1)?" · "+x.pago.medios.map(function(pg){return pg.medio+" "+fmt(pg.monto);}).join(" + "):(x.pago.medio?" · "+x.pago.medio:"")}{(parseFloat(x.pago.interes)||0)>0?" · incluye "+fmt(x.pago.interes)+" de intereses":""}{x.pago.egreso_id?" · egreso generado":" · cargado a mano"}</div>}
                     {x.v.notas&&<div style={{fontSize:10,color:"#7E7E7E",marginTop:3,fontStyle:"italic"}}>📝 {x.v.notas}</div>}
@@ -20739,9 +20757,10 @@ function PanelVencimientos(p){
                     <div style={{display:"flex",gap:5,marginTop:7,justifyContent:"flex-end",flexWrap:"wrap"}}>
                       {x.pago?(
                         <button onClick={function(){deshacerPago(x);}} style={{background:"none",border:"1px solid #2A2A2A",borderRadius:6,color:"#9A9A9A",fontSize:10,cursor:"pointer",padding:"4px 9px",fontFamily:"'Inter',sans-serif"}}>Deshacer</button>
-                      ):(
+                      ):(<>
+                        {abonosItem(x).length>0&&<button onClick={function(){deshacerAbono(x);}} title="Deshacer el último abono parcial" style={{background:"none",border:"1px solid #D4A01766",borderRadius:6,color:"#D4A017",fontSize:10,cursor:"pointer",padding:"4px 7px"}}>↩ abono</button>}
                         <button onClick={function(){abrirPago(x);}} style={{background:"#3A7D44",border:"none",borderRadius:6,color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer",padding:"5px 10px",fontFamily:"'Inter',sans-serif"}}>✓ Pagar</button>
-                      )}
+                      </>)}
                       <button onClick={function(){ if(tieneCuotas(x.v))setPlanAbierto(x.v.id); else abrirEditar(x.v); }} style={{background:"none",border:"1px solid #2A2A2A",borderRadius:6,color:"#9A9A9A",fontSize:10,cursor:"pointer",padding:"4px 9px",fontFamily:"'Inter',sans-serif"}}>{tieneCuotas(x.v)?"📋":"✏️"}</button>
                       <SelectorRubro v={x.v}/>
                       <button onClick={function(){borrar(x.v);}} style={{background:"none",border:"1px solid #C1440E33",borderRadius:6,color:"#C1440E99",fontSize:10,cursor:"pointer",padding:"4px 9px",fontFamily:"'Inter',sans-serif"}}>🗑️</button>

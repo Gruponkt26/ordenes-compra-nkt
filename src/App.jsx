@@ -12174,6 +12174,40 @@ function PanelEgresos(p){
                   );
                 })()}
 
+                {/* Gastos de caja menor: los que anotó el cajero al cerrar la caja y se cargaron como gasto. Ya están sumados en su área: acá sólo se ven juntos. */}
+                {(function(){
+                  var cm=gl.filter(function(g){return String(g.id||"").indexOf("egcaja_")===0;});
+                  if(cm.length===0)return null;
+                  var gkey=l.id+"_cajamenor", abierto=expandidoGrid===gkey;
+                  var totCm=cm.reduce(function(t,g){return t+(parseFloat(g.monto)||0);},0);
+                  return(
+                    <div style={{marginBottom:6}}>
+                      <div onClick={function(){setExpandidoGrid(function(prev){return prev===gkey?null:gkey;});}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 8px",borderRadius:7,background:"#0F1410",border:"1px solid #1F3A28",cursor:"pointer"}}>
+                        <div style={{display:"flex",alignItems:"center",gap:5}}>
+                          <span style={{fontSize:8,color:"#3A7D44",transform:abierto?"rotate(90deg)":"none",display:"inline-block",transition:"transform 0.15s"}}>▶</span>
+                          <span style={{fontSize:11,fontWeight:700,color:"#3A7D44"}}>💵 Gastos de caja menor</span>
+                          <span style={{fontSize:9,color:"#7E7E7E"}}>({cm.length}) · ya incluidos en su área</span>
+                        </div>
+                        <span style={{fontSize:12,fontWeight:800,color:"#3A7D44",fontFamily:"'Playfair Display',serif"}}>{fmt(totCm)}</span>
+                      </div>
+                      {abierto&&(
+                        <div style={{background:"#080808",borderRadius:7,padding:"8px",margin:"4px 0"}}>
+                          {cm.slice().sort(function(x,y){return(y.fecha||"").localeCompare(x.fecha||"");}).map(function(g){
+                            var mot=/Motivo:\s*(.*)$/.exec(g.detalle||"");
+                            return(
+                              <div key={g.id} style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:8,padding:"4px 4px",fontSize:10,borderBottom:"1px solid #0F0F0F"}}>
+                                <span style={{color:"#888",flex:1,minWidth:0}}>{g.concepto||"Gasto"}<span style={{color:"#6E6E6E"}}> · {g.area||g.categoria||"Otros"}{mot&&mot[1]?" · "+mot[1]:""}</span></span>
+                                <span style={{color:"#8C8C8C",flexShrink:0}}>{fmtDate(g.fecha)}</span>
+                                <span style={{color:"#F0EDE8",fontWeight:600,flexShrink:0}}>{fmt(g.monto)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {gl.length===0&&!Object.keys(porArea).length&&rl.length===0&&(
                   <div style={{fontSize:10,color:"#6E6E6E",textAlign:"center",padding:"10px 0"}}>Sin egresos</div>
                 )}

@@ -21052,6 +21052,168 @@ var INFORMES_DEF=[
   {id:"socios",area:"🤝 Socios",emoji:"💼",titulo:"Cuenta corriente de socios",desc:"Aportes y retiros de cada socio, en pesos y en dólares.",usaAnio:true,usaLocal:true},
   {id:"competencia",area:"🏆 Competencia",emoji:"🏆",titulo:"Ranking de competencia",desc:"Cómo va cada local y por qué tiene su puntaje."}
 ];
+// ─── MÓDULO RESULTADO ANUAL ───────────────────────────────────────────────────
+// Todo lo que pasó en el año, dependencia por dependencia, mes a mes. No calcula nada propio: toma los mismos números de Resultados
+// (uno por mes, calculados en oculto, igual que Informes), así que coinciden con lo que se ve en Finanzas ▸ Resultados.
+function PanelResultadoAnual(p){
+  var gastos=p.gastos||[], cierres=p.cierres||[];
+  var hoyMes=fechaLocal().substring(0,7);
+  var MESES_N=["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  var anios=[...new Set([hoyMes.substring(0,4)].concat(gastos.map(function(g){return String(g.fecha||"").substring(0,4);}),cierres.map(function(c){return String(c.fecha||"").substring(0,4);})))]
+    .filter(function(a){return /^20\d\d$/.test(a)&&a<=hoyMes.substring(0,4);}).sort().reverse();
+  var [anio,setAnio]=useState(hoyMes.substring(0,4));
+  var [tab,setTab]=useState("grupo");
+  var [datos,setDatos]=useState({});
+  var fmt=function(n){return (n<0?"−":"")+"$"+Math.abs(Math.round(n||0)).toLocaleString("es-AR");};
+  var pct=function(a,b){return b>0?(Math.round(a/b*1000)/10).toString().replace(".",",")+" %":"—";};
+  // Desde el primer mes del año con movimientos hasta el mes en curso (o diciembre).
+  var conMov={};
+  gastos.forEach(function(g){var m=String(g.fecha||"").substring(0,7); if(m.substring(0,4)===anio)conMov[m]=1;});
+  cierres.forEach(function(c){var m=String(c.fecha||"").substring(0,7); if(m.substring(0,4)===anio)conMov[m]=1;});
+  var primero=Object.keys(conMov).sort()[0]||"";
+  var meses=[]; for(var i=1;i<=12;i++){ var m=anio+"-"+("0"+i).slice(-2); if(primero&&m>=primero&&m<=hoyMes)meses.push(m); }
+  var faltan=meses.filter(function(m){return !datos[m];}).length;
+  var TABS=[["grupo","📊 Grupo"]].concat(LOCALES.map(function(l){return [l.id,l.emoji+" "+l.nombre];}),[["conc",CONCESION.emoji+" "+CONCESION.nombre]]);
+  var esLocal=function(id){return id==="l1"||id==="l2"||id==="l3";};
+
+  // Por mes y dependencia: {v: ventas, e: egresos, r: resultado, a: aportes, t: retiros, cat: egresos por área}
+  function celda(m,id){
+    var d=(datos[m]||{}).d; if(!d)return null;
+    if(id==="conc"){var c=d.conc||{}; return {v:c.ing||0,e:c.egr||0,r:c.res||0,a:c.apo||0,t:c.ret||0,cat:c.porCat||{}};}
+    if(id==="l4"){
+      var cat={}, e=0;
+      gastos.forEach(function(g){ if(g.local!=="l4"||String(g.fecha||"").substring(0,7)!==m||esAreaSocios(String(g.area||g.categoria||"")))return;
+        var a=String(g.area||g.categoria||"Sin área"), mo=parseFloat(g.monto)||0; cat[a]=(cat[a]||0)+mo; e+=mo; });
+      return {v:0,e:e,r:-e,a:0,t:0,cat:cat};
+    }
+    var x=(d.locales||{})[id]; if(!x)return null;
+    return {v:x.ventas||0,e:x.gastos||0,r:x.resultado||0,a:x.aportes||0,t:x.retiros||0,cat:x.porCat||{}};
+  }
+  function sumar(a,b){
+    var cat={}; Object.keys(a.cat||{}).forEach(function(k){cat[k]=a.cat[k];}); Object.keys(b.cat||{}).forEach(function(k){cat[k]=(cat[k]||0)+b.cat[k];});
+    return {v:a.v+b.v,e:a.e+b.e,r:a.r+b.r,a:a.a+b.a,t:a.t+b.t,cat:cat};
+  }
+  var CERO={v:0,e:0,r:0,a:0,t:0,cat:{}};
+  // Los meses de la pestaña elegida (en el Grupo: la suma de los 3 locales y la Concesión; la Oficina no suma ventas, sus egresos ya están repartidos en los locales).
+  function mesDe(m){
+    if(tab==="grupo"){ var ids=["l1","l2","l3","conc"], out=CERO, ok=false; ids.forEach(function(id){var c=celda(m,id); if(c){out=sumar(out,c);ok=true;}}); return ok?out:null; }
+    return celda(m,tab);
+  }
+  var filas=meses.map(function(m){return {m:m,c:mesDe(m)};});
+  var total=filas.reduce(function(t,f){return f.c?sumar(t,f.c):t;},CERO);
+  var conDatos=filas.filter(function(f){return f.c&&(f.c.v>0||f.c.e>0);});
+  var mejor=conDatos.slice().sort(function(a,b){return b.c.r-a.c.r;})[0], peor=conDatos.slice().sort(function(a,b){return a.c.r-b.c.r;})[0];
+  var areas=Object.keys(total.cat).filter(function(a){return total.cat[a]>0;}).sort(function(a,b){return total.cat[b]-total.cat[a];});
+  var hayVentas=tab!=="l4";
+  var card=function(et,val,col,sub){return <div style={{background:"#0F0F0F",border:"1px solid #1E1E1E",borderRadius:12,padding:"11px 13px",flex:"1 1 140px",minWidth:130}}>
+    <div style={{fontSize:9.5,color:"#7E7E7E",textTransform:"uppercase",letterSpacing:1,marginBottom:3}}>{et}</div>
+    <div style={{fontSize:19,fontWeight:800,color:col||"#F0EDE8",fontFamily:"'Playfair Display',serif"}}>{val}</div>
+    {sub&&<div style={{fontSize:10,color:"#8C8C8C",marginTop:2}}>{sub}</div>}</div>;};
+  var th={fontSize:9.5,color:"#7E7E7E",textTransform:"uppercase",fontWeight:600,padding:"6px 8px",whiteSpace:"nowrap",textAlign:"right"};
+  var td={fontSize:12,padding:"7px 8px",borderTop:"1px solid #161616",whiteSpace:"nowrap",textAlign:"right",color:"#C8C8C8"};
+  var colRes=function(r){return r>=0?"#3A9B5A":"#C1440E";};
+  return(
+    <div style={{fontFamily:"'Inter',sans-serif"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
+        <div style={{fontFamily:"'Playfair Display',serif",fontSize:18,fontWeight:800}}>📅 Resultado anual</div>
+        <select value={anio} onChange={function(e){setAnio(e.target.value);}} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontSize:13,fontWeight:700}}>
+          {anios.map(function(a){return <option key={a} value={a}>{a}</option>;})}
+        </select>
+        {faltan>0&&<span style={{fontSize:11,color:"#D4A017"}}>Calculando {faltan} mes{faltan===1?"":"es"}…</span>}
+      </div>
+      <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:14}}>
+        {TABS.map(function(t){var on=tab===t[0]; return <button key={t[0]} onClick={function(){setTab(t[0]);}} style={{padding:"7px 13px",borderRadius:20,border:"1px solid "+(on?"#D4A017":"#1E1E1E"),background:on?"#D4A01722":"#111",color:on?"#D4A017":"#8C8C8C",fontSize:12,fontWeight:700,cursor:"pointer"}}>{t[1]}</button>;})}
+      </div>
+      {meses.length===0?<div style={{textAlign:"center",padding:"36px 0",color:"#7E7E7E",fontSize:13}}>No hay movimientos cargados en {anio}.</div>:(
+        <div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
+            {hayVentas&&card("Ventas del año",fmt(total.v),"#F0EDE8")}
+            {card("Egresos del año",fmt(total.e),"#C1440E",hayVentas?pct(total.e,total.v)+" de las ventas":"")}
+            {card(hayVentas?"Resultado del año":"Costo del año",fmt(hayVentas?total.r:total.e),hayVentas?colRes(total.r):"#C1440E",hayVentas?"Margen "+pct(total.r,total.v):"")}
+            {hayVentas&&mejor&&card("Mejor mes",MESES_N[parseInt(mejor.m.substring(5),10)],"#3A9B5A",fmt(mejor.c.r))}
+            {hayVentas&&peor&&peor.m!==(mejor||{}).m&&card("Peor mes",MESES_N[parseInt(peor.m.substring(5),10)],"#C1440E",fmt(peor.c.r))}
+          </div>
+          <div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:"10px 12px",marginBottom:14}}>
+            <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.2,marginBottom:6}}>Mes a mes · {tab==="grupo"?"todo el grupo":((TABS.find(function(t){return t[0]===tab;})||[])[1]||"")}</div>
+            <div style={{overflowX:"auto"}}>
+              <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
+                <thead><tr><th style={{...th,textAlign:"left"}}>Mes</th>{hayVentas&&<th style={th}>Ventas</th>}<th style={th}>Egresos</th>{hayVentas&&<th style={th}>Resultado</th>}{hayVentas&&<th style={th}>Margen</th>}</tr></thead>
+                <tbody>
+                  {filas.map(function(f){return(
+                    <tr key={f.m}>
+                      <td style={{...td,textAlign:"left",color:"#F0EDE8"}}>{MESES_N[parseInt(f.m.substring(5),10)]}</td>
+                      {f.c?<>
+                        {hayVentas&&<td style={td}>{fmt(f.c.v)}</td>}
+                        <td style={td}>{fmt(f.c.e)}</td>
+                        {hayVentas&&<td style={{...td,color:colRes(f.c.r),fontWeight:700}}>{fmt(f.c.r)}</td>}
+                        {hayVentas&&<td style={td}>{pct(f.c.r,f.c.v)}</td>}
+                      </>:<td style={{...td,color:"#6E6E6E"}} colSpan={hayVentas?4:1}>calculando…</td>}
+                    </tr>
+                  );})}
+                  <tr>
+                    <td style={{...td,textAlign:"left",fontWeight:800,color:"#F0EDE8",borderTop:"2px solid #2A2A2A"}}>Total {anio}</td>
+                    {hayVentas&&<td style={{...td,fontWeight:800,color:"#F0EDE8",borderTop:"2px solid #2A2A2A"}}>{fmt(total.v)}</td>}
+                    <td style={{...td,fontWeight:800,color:"#F0EDE8",borderTop:"2px solid #2A2A2A"}}>{fmt(total.e)}</td>
+                    {hayVentas&&<td style={{...td,fontWeight:800,color:colRes(total.r),borderTop:"2px solid #2A2A2A"}}>{fmt(total.r)}</td>}
+                    {hayVentas&&<td style={{...td,fontWeight:800,color:"#F0EDE8",borderTop:"2px solid #2A2A2A"}}>{pct(total.r,total.v)}</td>}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {tab==="grupo"&&(
+            <div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:"10px 12px",marginBottom:14}}>
+              <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.2,marginBottom:6}}>Resultado de cada dependencia</div>
+              <div style={{overflowX:"auto"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
+                  <thead><tr><th style={{...th,textAlign:"left"}}>Dependencia</th><th style={th}>Ventas</th><th style={th}>Egresos</th><th style={th}>Resultado</th><th style={th}>Margen</th></tr></thead>
+                  <tbody>
+                    {["l1","l2","l3","conc"].map(function(id){
+                      var t=meses.reduce(function(a,m){var c=celda(m,id);return c?sumar(a,c):a;},CERO), l=id==="conc"?CONCESION:getLocal(id);
+                      return <tr key={id}><td style={{...td,textAlign:"left",color:"#F0EDE8"}}>{l.emoji} {l.nombre}</td><td style={td}>{fmt(t.v)}</td><td style={td}>{fmt(t.e)}</td><td style={{...td,color:colRes(t.r),fontWeight:700}}>{fmt(t.r)}</td><td style={td}>{pct(t.r,t.v)}</td></tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{fontSize:10,color:"#6E6E6E",marginTop:6,lineHeight:1.5}}>La Oficina no tiene ventas: sus gastos se reparten entre los locales (50 % Bodegón, 30 % Colantonio's, 20 % Kusama) y ya están sumados ahí. Podés verla aparte en su pestaña.</div>
+            </div>
+          )}
+          {areas.length>0&&(
+            <div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:"10px 12px",marginBottom:14}}>
+              <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.2,marginBottom:6}}>En qué se gastó en el año</div>
+              {areas.map(function(a){var v=total.cat[a], w=total.e>0?Math.min(100,v/total.e*100):0; return(
+                <div key={a} style={{marginBottom:6}}>
+                  <div style={{display:"flex",justifyContent:"space-between",fontSize:11.5}}><span style={{color:"#C8C8C8"}}>{a}</span><span style={{color:"#F0EDE8",fontWeight:600}}>{fmt(v)} <span style={{color:"#7E7E7E",fontWeight:400}}>· {pct(v,total.e)}</span></span></div>
+                  <div style={{height:4,background:"#161616",borderRadius:3,marginTop:2}}><div style={{width:w+"%",height:4,background:"#D4A017",borderRadius:3}}/></div>
+                </div>
+              );})}
+            </div>
+          )}
+          {(total.a>0||total.t>0)&&(
+            <div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:"10px 12px",marginBottom:14,fontSize:12,color:"#C8C8C8",lineHeight:1.7}}>
+              <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.2,marginBottom:4}}>Socios en el año</div>
+              🤝 Aportes: <b style={{color:"#3A9B5A"}}>{fmt(total.a)}</b> · 💼 Retiros: <b style={{color:"#8B2FC9"}}>{fmt(total.t)}</b>
+              <div style={{fontSize:10,color:"#6E6E6E"}}>No entran en el resultado: son plata puesta o sacada por los socios, no ventas ni gastos.</div>
+            </div>
+          )}
+          <div style={{fontSize:10.5,color:"#6E6E6E",lineHeight:1.5}}>Son los mismos números de Finanzas ▸ Resultados, mes por mes. Los meses sin movimientos no se cuentan.</div>
+        </div>
+      )}
+      <div style={{display:"none"}}>
+        {meses.map(function(m){
+          return <div key={m}>{p.crearResultados(m,function(d){
+            setDatos(function(prev){
+              var j=JSON.stringify(d);
+              if(prev[m]&&prev[m].j===j)return prev;
+              var n={...prev}; n[m]={d:d,j:j}; return n;
+            });
+          })}</div>;
+        })}
+      </div>
+    </div>
+  );
+}
+
 function PanelInformes(p){
   var gastos=p.gastos||[], cierres=p.cierres||[], empleados=p.empleados||[], fichajes=p.fichajes||[], adelantos=p.adelantos||[];
   var retiros=p.retiros||[], aportes=p.aportes||[], vacaciones=p.vacaciones||[], justificativos=p.justificativos||[];
@@ -33555,6 +33717,7 @@ export default function App() {
               {id:"competencia",emoji:"🏆",label:"Competencia",color:"#D4A017",action:function(){abrirModulo("competencia","competencia_inicio");}},
               {id:"comunidad",emoji:"🌐",label:"Comunidad",color:"#1A8A7B",action:function(){abrirModulo("comunidad","comunidad_inicio");}},
               {id:"informes",emoji:"📑",label:"Informes",color:"#1A8A7B",action:function(){abrirModulo("informes","informes_inicio");}},
+              {id:"resultado_anual",emoji:"📅",label:"Resultado anual",color:"#D4A017",action:function(){abrirModulo("resultado_anual","resultado_anual_inicio");}},
               {id:"chat",emoji:"💬",label:"Asistente IA",color:"#8B2FC9",action:function(){abrirModulo("chat","chat_inicio");}},
             ].map(function(m){return(
               <button key={m.id} onClick={m.action}
@@ -33647,6 +33810,7 @@ export default function App() {
                   {id:"competencia",emoji:"🏆",label:"Competencia",color:"#D4A017",action:function(){abrirModulo("competencia","competencia_inicio");}},
               {id:"comunidad",emoji:"🌐",label:"Comunidad",color:"#1A8A7B",action:function(){abrirModulo("comunidad","comunidad_inicio");}},
               {id:"informes",emoji:"📑",label:"Informes",color:"#1A8A7B",action:function(){abrirModulo("informes","informes_inicio");}},
+              {id:"resultado_anual",emoji:"📅",label:"Resultado anual",color:"#D4A017",action:function(){abrirModulo("resultado_anual","resultado_anual_inicio");}},
               {id:"chat",emoji:"💬",label:"Asistente IA",color:"#8B2FC9",action:function(){abrirModulo("chat","chat_inicio");}},
                 ].map(function(m){return(
                   <button key={m.id} onClick={m.action} style={{padding:"22px 16px",borderRadius:16,border:"2px solid "+m.color+"33",background:m.color+"11",color:m.color,fontFamily:"'Inter',sans-serif",fontSize:14,fontWeight:800,cursor:"pointer",textAlign:"center",transition:"all 0.2s"}}>
@@ -34102,6 +34266,15 @@ export default function App() {
           )}
 
           {/* MÓDULO INFORMES — informes por área con filtros y bajada a Excel */}
+          {/* MÓDULO RESULTADO ANUAL — todo lo del año, por dependencia y mes a mes */}
+          {esSofia&&modulo==="resultado_anual"&&(
+            <PanelResultadoAnual gastos={gastos} cierres={cierres}
+              crearResultados={function(m,onDatos){return <PanelResultados traspPend={traspPend} cambiosDisp={cambiosDisp} mesInicial={m} onDatos={onDatos} deportes={deportes} extrasDep={extrasDeConcesion()} cajaInicial={cajaInicial} gastos={gastos} cierres={cierres} corrResultados={corrResultados} traspasos={traspasos}
+                sueldos={sueldos} retiros={retiros} aportes={aportes} adelantos={adelantos}
+                transfPropias={transfPropias} impExtra={impExtra} areasCustomGastos={areasCustomGastos}
+                onSaveCorr={function(){}} onSaveTraspaso={function(){}} onSaveTransfPropia={function(){}} onSaveImpExtra={function(){}} onDeleteImpExtra={function(){}}/>;}}/>
+          )}
+
           {esSofia&&modulo==="informes"&&(
             <PanelInformes gastos={gastos} cierres={cierres} empleados={empleados} fichajes={fichajes} adelantos={adelantos} retiros={retiros} aportes={aportes}
               vacaciones={vacaciones} justificativos={justificativos} ventasDeCierre={ventasDeCierre}

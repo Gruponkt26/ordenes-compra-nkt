@@ -7917,7 +7917,12 @@ function PlanillaInline({empleados, planilla, sueldos, adelantos, onSave, onDele
 function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuario, onSaveSueldo, onSaveEgresoSueldo, onDeleteSueldo, p}){
   var hoy=new Date().toISOString().split("T")[0];
   var mesCurrent=(function(){var h=new Date();return h.getFullYear()+"-"+String(h.getMonth()+1).padStart(2,"0");})();
-  var [mesFiltro,setMesFiltro]=useState(mesCurrent);
+  // El selector tiene dos clases de entradas: el mes de sueldos («2026-12») y el aguinaldo de ese semestre («2026-12|ag»). Así el mes 12 queda
+  // sólo para los sueldos de diciembre —que se pagan en enero— y el 2.º aguinaldo se ve aparte.
+  var [selMes,setSelMes]=useState(mesCurrent);
+  var modoAg=/\|ag$/.test(selMes);
+  var mesFiltro=selMes.split("|")[0];
+  function setMesFiltro(v){ setSelMes(v); }
   var [localFiltro,setLocalFiltro]=useState("all");
   var [showModal,setShowModal]=useState(false);
   var [modalPl,setModalPl]=useState(null);
@@ -8031,11 +8036,11 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
   var anioFiltroNum=parseInt(mesFiltro.split("-")[0]||0);
 
   // Registros del mes seleccionado
-  var planillaMes=(planillaSueldos||[]).filter(function(pl){
+  var planillaMes=modoAg?[]:(planillaSueldos||[]).filter(function(pl){
     return parseInt(pl.mes)===mesFiltroNum&&parseInt(pl.anio)===anioFiltroNum&&(localFiltro==="all"||pl.local===localFiltro);
   });
   // Aguinaldos del mes seleccionado (junio=5, diciembre=11)
-  var tipoAguinaldo=mesFiltroNum===6?"ag_jul":mesFiltroNum===11?"ag_dic":null;
+  var tipoAguinaldo=!modoAg?null:(mesFiltroNum===6?"ag_jul":mesFiltroNum===11?"ag_dic":null);
   var aguinaldosMes=tipoAguinaldo?(planillaSueldos||[]).filter(function(pl){
     return pl.tipo===tipoAguinaldo&&parseInt(pl.anio)===anioFiltroNum&&(localFiltro==="all"||pl.local===localFiltro);
   }):[];
@@ -8057,11 +8062,17 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
   // Meses disponibles desde planilla
   // Las filas de aguinaldo traen mes "ag_jul"/"ag_dic" (no es un número): se ubican en julio y diciembre, que es donde se pagan.
   var mesesDisp=[...new Set((planillaSueldos||[]).map(function(pl){
+    var esAg=pl.tipo==="ag_jul"||pl.tipo==="ag_dic";
     var m=pl.tipo==="ag_jul"?7:pl.tipo==="ag_dic"?12:parseInt(pl.mes)+1;
     if(!(m>=1&&m<=12)||!pl.anio)return null;
-    return pl.anio+"-"+(m<10?"0"+m:String(m));
+    return pl.anio+"-"+(m<10?"0"+m:String(m))+(esAg?"|ag":"");
   }).filter(Boolean))].sort().reverse();
   if(mesesDisp.indexOf(mesCurrent)===-1)mesesDisp.unshift(mesCurrent);
+  function etiquetaMesSel(m){
+    var pr=m.split("|")[0].split("-");
+    if(!/\|ag$/.test(m))return m;
+    return (pr[1]==="07"?"🎁 Aguinaldo 1":"🎁 Aguinaldo 2")+" · "+pr[0];
+  }
 
   function abrirModal(pl){
     setModalPl(pl);
@@ -8351,8 +8362,8 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
     <div style={{fontFamily:"'Inter',sans-serif"}}>
       {/* Filtros */}
       <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12,alignItems:"center"}}>
-        <select value={mesFiltro} onChange={function(e){setMesFiltro(e.target.value);}} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:12}}>
-          {mesesDisp.map(function(m){return <option key={m} value={m}>{m}</option>;})}
+        <select value={selMes} onChange={function(e){setMesFiltro(e.target.value);}} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:12}}>
+          {mesesDisp.map(function(m){return <option key={m} value={m}>{etiquetaMesSel(m)}</option>;})}
         </select>
         <button onClick={function(){setLocalFiltro("all");}} style={{padding:"5px 10px",borderRadius:20,border:"1px solid "+(localFiltro==="all"?"#F0EDE8":"#1A1A1A"),background:localFiltro==="all"?"#222":"none",color:localFiltro==="all"?"#F0EDE8":"#7E7E7E",fontSize:11,cursor:"pointer"}}>Todos</button>
         {LOCALES.map(function(l){return(
@@ -8514,7 +8525,7 @@ function PanelEgresosSueldos({planillaSueldos, sueldos, empleados, gastos, usuar
       {/* Sueldo de la Oficina: lo que puso cada local. Se ve en el filtro de cada local aunque la empleada sea de la Oficina. */}
       {(function(){
         var base=(planillaSueldos||[]).filter(function(pl){
-          return pl.local==="l4"&&String(pl.tipo||"").indexOf("ag_")!==0&&parseInt(pl.mes)===mesFiltroNum&&parseInt(pl.anio)===anioFiltroNum;
+          return !modoAg&&pl.local==="l4"&&String(pl.tipo||"").indexOf("ag_")!==0&&parseInt(pl.mes)===mesFiltroNum&&parseInt(pl.anio)===anioFiltroNum;
         });
         var ag=tipoAguinaldo?(planillaSueldos||[]).filter(function(pl){
           return pl.local==="l4"&&pl.tipo===tipoAguinaldo&&parseInt(pl.anio)===anioFiltroNum;

@@ -10288,7 +10288,13 @@ var FERIADOS_AR={
   "2026-04-02":1,"2026-04-03":1,"2026-05-01":1,"2026-05-25":1,"2026-06-17":1,
   "2026-06-20":1,"2026-07-09":1,"2026-07-10":1,"2026-08-17":1,"2026-10-12":1,
   "2026-11-09":1,"2026-11-23":1,"2026-12-07":1,"2026-12-08":1,"2026-12-25":1,
-  "2027-01-01":1,
+  // 2027 — calculado con la Ley 27.399, NO con el decreto de puentes (todavía no se publicó): ⚠️ revisar cuando salga.
+  // Trasladables: 17/6 (jueves) pasa al lunes 21/6, 17/8 (martes) al lunes 16/8 y 12/10 (martes) al lunes 11/10; el 20/11 cae sábado y no se traslada.
+  // Jueves Santo (25/3) es día no laborable, no feriado: no está en la lista.
+  "2027-01-01":1,"2027-02-08":1,"2027-02-09":1,"2027-03-24":1,"2027-03-26":1,
+  "2027-04-02":1,"2027-05-01":1,"2027-05-25":1,"2027-06-20":1,"2027-06-21":1,
+  "2027-07-09":1,"2027-08-16":1,"2027-10-11":1,"2027-11-20":1,"2027-12-08":1,
+  "2027-12-25":1,
 };
 // Los locales del grupo cierran el 24 y el 31 de diciembre de cada año: esos días nadie trabaja, así que no hay falta que contar ni justificar.
 // Va aparte de FERIADOS_AR a propósito: no son feriados, y los feriados también mueven la acreditación del débito y el pago de feriados trabajados.

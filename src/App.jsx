@@ -3157,6 +3157,154 @@ var PAUTAS_AMBITOS = [
   { id: "l3", emoji: "🍝", nombre: "Colantonio's", color: "#1A6B8A" },
 ];
 
+// ─── MÓDULO CALENDARIO ────────────────────────────────────────────────────────
+// Un calendario para anotar lo que hay que tener presente: reuniones, pagos, tareas, recordatorios. Las notas se guardan en la tabla pautas
+// (ámbito «calendario»), una por nota, así que no necesita nada nuevo en la base. Muestra los feriados y deja tildar las tareas hechas.
+var CAL_COLORES=[["#C1440E","🔴 Urgente"],["#D4A017","🟡 Importante"],["#3A7D44","🟢 Para hacer"],["#1A8A9B","🔵 Reunión o cita"],["#8B2FC9","🟣 Pago o vencimiento"],["#8C8C8C","⚪ Nota"]];
+function eventosDeCalendario(pautas){
+  var out=[];
+  (pautas||[]).forEach(function(x){
+    if(x.ambito!=="calendario")return;
+    try{ var d=JSON.parse(x.texto||"{}"); if(d.fecha&&d.titulo)out.push({...d,id:x.id}); }catch(e){}
+  });
+  return out;
+}
+function PanelCalendario(p){
+  var hoy=fechaLocal();
+  var MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  var DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+  var [mes,setMes]=useState(hoy.substring(0,7));
+  var [sel,setSel]=useState(hoy);
+  var [form,setForm]=useState(null);
+  var eventos=eventosDeCalendario(p.pautas);
+  var porFecha={};
+  eventos.forEach(function(e){ (porFecha[e.fecha]=porFecha[e.fecha]||[]).push(e); });
+  Object.keys(porFecha).forEach(function(f){ porFecha[f].sort(function(a,b){return String(a.hora||"99:99").localeCompare(String(b.hora||"99:99"));}); });
+  var INPc={padding:"8px 10px",borderRadius:8,border:"1px solid #2A2A2A",background:"#0F0F0F",color:"#F0EDE8",fontFamily:"'Inter',sans-serif",fontSize:13,width:"100%",boxSizing:"border-box"};
+  var pr=mes.split("-"), anio=parseInt(pr[0],10), mesN=parseInt(pr[1],10);
+  var primero=new Date(anio,mesN-1,1), offset=(primero.getDay()+6)%7, diasMes=new Date(anio,mesN,0).getDate();
+  var celdas=[]; for(var i=0;i<offset;i++)celdas.push(null); for(var d=1;d<=diasMes;d++)celdas.push(mes+"-"+("0"+d).slice(-2)); while(celdas.length%7!==0)celdas.push(null);
+  function moverMes(n){ var d=new Date(anio,mesN-1+n,1); setMes(d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)); }
+  function nombreDia(f){ var q=f.split("-"), dt=new Date(parseInt(q[0],10),parseInt(q[1],10)-1,parseInt(q[2],10)); return DIAS[dt.getDay()]+" "+parseInt(q[2],10)+" de "+MESES[parseInt(q[1],10)-1].toLowerCase(); }
+  function nuevo(f){ setForm({id:"",titulo:"",fecha:f||sel,hora:"",notas:"",color:"#D4A017",tarea:false,local:"all"}); }
+  function editar(e){ setForm({id:e.id,titulo:e.titulo||"",fecha:e.fecha,hora:e.hora||"",notas:e.notas||"",color:e.color||"#D4A017",tarea:e.tipo==="tarea",local:e.local||"all",hecho:!!e.hecho,autor:e.autor||""}); }
+  function guardar(){
+    if(!form.titulo.trim()){alert("Escribí de qué se trata.");return;}
+    if(!form.fecha){alert("Elegí la fecha.");return;}
+    p.onSave({id:form.id||("cal_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),titulo:form.titulo.trim(),fecha:form.fecha,hora:form.hora||"",notas:form.notas.trim(),
+      color:form.color,tipo:form.tarea?"tarea":"nota",local:form.local==="all"?"":form.local,hecho:form.tarea?!!form.hecho:false,autor:form.autor||p.usuario||""});
+    setSel(form.fecha); setMes(form.fecha.substring(0,7)); setForm(null);
+  }
+  function alternar(e){ p.onSave({...e,hecho:!e.hecho}); }
+  function quitar(e){ if(window.confirm("¿Borrar «"+e.titulo+"» del calendario?"))p.onDelete(e.id); }
+  var limite=(function(){var d=new Date(); d.setDate(d.getDate()+14); return fechaLocal(d);})();
+  var proximos=eventos.filter(function(e){return e.fecha>=hoy&&e.fecha<=limite&&!e.hecho;}).sort(function(a,b){return (a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||""));});
+  var atrasadas=eventos.filter(function(e){return e.tipo==="tarea"&&!e.hecho&&e.fecha<hoy;}).sort(function(a,b){return a.fecha.localeCompare(b.fecha);});
+  var delDia=porFecha[sel]||[];
+  var chipE=function(e){return <span key={e.id} style={{display:"block",background:(e.color||"#D4A017")+"33",borderLeft:"3px solid "+(e.color||"#D4A017"),borderRadius:4,padding:"1px 4px",marginTop:2,fontSize:10,color:e.hecho?"#6E6E6E":"#E8E4DC",textDecoration:e.hecho?"line-through":"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.hora?e.hora+" ":""}{e.titulo}</span>;};
+  var filaE=function(e,conFecha){
+    var l=e.local?getLocal(e.local):null;
+    return(
+      <div key={e.id} style={{display:"flex",gap:9,alignItems:"flex-start",padding:"8px 10px",background:"#0F0F0F",border:"1px solid #1E1E1E",borderLeft:"4px solid "+(e.color||"#D4A017"),borderRadius:9,marginBottom:6}}>
+        {e.tipo==="tarea"&&<input type="checkbox" checked={!!e.hecho} onChange={function(){alternar(e);}} style={{marginTop:3,width:16,height:16,cursor:"pointer"}}/>}
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:13,fontWeight:700,color:e.hecho?"#6E6E6E":"#F0EDE8",textDecoration:e.hecho?"line-through":"none"}}>{e.titulo}</div>
+          <div style={{fontSize:10.5,color:"#8C8C8C",marginTop:1}}>{conFecha?nombreDia(e.fecha)+" · ":""}{e.hora?"🕐 "+e.hora+" · ":""}{l?l.emoji+" "+l.nombre+" · ":""}{e.autor?"✍️ "+e.autor:""}</div>
+          {e.notas&&<div style={{fontSize:11.5,color:"#B8B8B8",marginTop:4,whiteSpace:"pre-wrap",lineHeight:1.45}}>{e.notas}</div>}
+        </div>
+        <button onClick={function(){editar(e);}} title="Editar" style={{background:"none",border:"none",cursor:"pointer",fontSize:13}}>✏️</button>
+        <button onClick={function(){quitar(e);}} title="Borrar" style={{background:"none",border:"none",cursor:"pointer",fontSize:13,opacity:0.7}}>🗑️</button>
+      </div>
+    );
+  };
+  return(
+    <div style={{fontFamily:"'Inter',sans-serif"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
+        <div>
+          <div style={{fontSize:10,color:"#8C8C8C",textTransform:"uppercase",letterSpacing:1.5}}>Módulo</div>
+          <div style={{fontFamily:"'Playfair Display',serif",fontSize:19,fontWeight:800}}>🗓️ Calendario</div>
+        </div>
+        <button onClick={function(){nuevo(sel);}} style={{padding:"9px 16px",borderRadius:10,border:"none",background:"#D4A017",color:"#000",fontWeight:800,fontSize:13,cursor:"pointer"}}>+ Anotar</button>
+      </div>
+
+      {form&&(
+        <div style={{background:"#14110A",border:"1px solid #D4A01766",borderRadius:12,padding:"14px",marginBottom:14}}>
+          <div style={{fontSize:11,color:"#D4A017",fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",marginBottom:8}}>{form.id?"✏️ Editar nota":"📝 Nueva nota"}</div>
+          <input autoFocus value={form.titulo} onChange={function(e){var v=e.target.value;setForm(function(f){return{...f,titulo:v};});}} placeholder="¿Qué hay que anotar? (ej. Reunión con el contador)" style={{...INPc,marginBottom:8,fontWeight:700}}/>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8,marginBottom:8}}>
+            <div><label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:3}}>Fecha</label><input type="date" value={form.fecha} onChange={function(e){var v=e.target.value;setForm(function(f){return{...f,fecha:v};});}} style={INPc}/></div>
+            <div><label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:3}}>Hora (opcional)</label><input type="time" value={form.hora} onChange={function(e){var v=e.target.value;setForm(function(f){return{...f,hora:v};});}} style={INPc}/></div>
+            <div><label style={{display:"block",fontSize:10,color:"#8C8C8C",textTransform:"uppercase",marginBottom:3}}>De qué local</label>
+              <select value={form.local} onChange={function(e){var v=e.target.value;setForm(function(f){return{...f,local:v};});}} style={INPc}>
+                <option value="all">Todos / general</option>{LOCALES.map(function(l){return <option key={l.id} value={l.id}>{l.emoji} {l.nombre}</option>;})}
+              </select></div>
+          </div>
+          <textarea value={form.notas} onChange={function(e){var v=e.target.value;setForm(function(f){return{...f,notas:v};});}} rows={3} placeholder="Detalles, teléfonos, qué llevar… (opcional)" style={{...INPc,resize:"vertical",marginBottom:8}}/>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
+            {CAL_COLORES.map(function(c){var on=form.color===c[0]; return <button key={c[0]} type="button" onClick={function(){setForm(function(f){return{...f,color:c[0]};});}} style={{padding:"5px 10px",borderRadius:20,border:"1px solid "+(on?c[0]:"#2A2A2A"),background:on?c[0]+"33":"none",color:on?"#F0EDE8":"#8C8C8C",fontSize:11,cursor:"pointer"}}>{c[1]}</button>;})}
+          </div>
+          <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"#C8C8C8",marginBottom:10,cursor:"pointer"}}><input type="checkbox" checked={form.tarea} onChange={function(e){var v=e.target.checked;setForm(function(f){return{...f,tarea:v};});}}/> ✅ Es una tarea: se tilda cuando está hecha, y si no se hace queda marcada como atrasada</label>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={guardar} style={{flex:1,padding:"10px",borderRadius:9,border:"none",background:"#3A7D44",color:"#fff",fontWeight:800,fontSize:13,cursor:"pointer"}}>💾 Guardar</button>
+            <button onClick={function(){setForm(null);}} style={{padding:"10px 16px",borderRadius:9,border:"1px solid #333",background:"none",color:"#8C8C8C",cursor:"pointer"}}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {(atrasadas.length>0||proximos.length>0)&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(270px,1fr))",gap:10,marginBottom:14}}>
+          {atrasadas.length>0&&<div style={{background:"#140807",border:"1px solid #C1440E55",borderRadius:12,padding:"10px 12px"}}>
+            <div style={{fontSize:11,fontWeight:800,color:"#E0714A",marginBottom:7}}>⚠️ Tareas atrasadas · {atrasadas.length}</div>
+            {atrasadas.slice(0,8).map(function(e){return filaE(e,true);})}
+          </div>}
+          {proximos.length>0&&<div style={{background:"#0F0F0F",border:"1px solid #D4A01744",borderRadius:12,padding:"10px 12px"}}>
+            <div style={{fontSize:11,fontWeight:800,color:"#D4A017",marginBottom:7}}>📌 Próximos 14 días · {proximos.length}</div>
+            {proximos.slice(0,10).map(function(e){return filaE(e,true);})}
+          </div>}
+        </div>
+      )}
+
+      <div style={{background:"#0A0A0A",border:"1px solid #161616",borderRadius:14,padding:"12px"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+          <button onClick={function(){moverMes(-1);}} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",cursor:"pointer",fontSize:15}}>‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={{fontFamily:"'Playfair Display',serif",fontSize:17,fontWeight:800}}>{MESES[mesN-1]} {anio}</div>
+            {mes!==hoy.substring(0,7)&&<button onClick={function(){setMes(hoy.substring(0,7));setSel(hoy);}} style={{background:"none",border:"none",color:"#D4A017",fontSize:11,cursor:"pointer",textDecoration:"underline"}}>ir a hoy</button>}
+          </div>
+          <button onClick={function(){moverMes(1);}} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #2A2A2A",background:"#111",color:"#F0EDE8",cursor:"pointer",fontSize:15}}>›</button>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:3}}>
+          {["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map(function(n){return <div key={n} style={{textAlign:"center",fontSize:10,color:"#7E7E7E",textTransform:"uppercase",padding:"3px 0"}}>{n}</div>;})}
+          {celdas.map(function(f,i){
+            if(!f)return <div key={"v"+i}/>;
+            var evs=porFecha[f]||[], esHoy=f===hoy, esSel=f===sel, fer=FERIADOS_AR[f]||esDiaCerrado(f);
+            return(
+              <div key={f} onClick={function(){setSel(f);}} onDoubleClick={function(){nuevo(f);}} style={{minHeight:72,padding:"3px 4px",borderRadius:7,cursor:"pointer",background:esSel?"#1C1708":"#0F0F0F",border:"1px solid "+(esSel?"#D4A017":(esHoy?"#3A7D44":"#161616")),overflow:"hidden"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <span style={{fontSize:11.5,fontWeight:esHoy?900:600,color:esHoy?"#fff":"#B8B8B8",background:esHoy?"#3A7D44":"none",borderRadius:10,padding:esHoy?"0 6px":0}}>{parseInt(f.substring(8),10)}</span>
+                  {fer&&<span title={esDiaCerrado(f)&&!FERIADOS_AR[f]?"Locales cerrados":"Feriado"} style={{fontSize:10}}>{esDiaCerrado(f)&&!FERIADOS_AR[f]?"🔒":"🎌"}</span>}
+                </div>
+                {evs.slice(0,3).map(chipE)}
+                {evs.length>3&&<div style={{fontSize:9.5,color:"#8C8C8C",marginTop:2}}>+{evs.length-3} más</div>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{fontSize:10,color:"#6E6E6E",marginTop:8}}>🎌 feriado · 🔒 locales cerrados · tocá un día para ver sus notas, doble toque para anotar en él.</div>
+      </div>
+
+      <div style={{marginTop:14}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,gap:8,flexWrap:"wrap"}}>
+          <div style={{fontSize:14,fontWeight:800,color:"#F0EDE8"}}>{nombreDia(sel)}{sel===hoy?" · hoy":""}</div>
+          <button onClick={function(){nuevo(sel);}} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #D4A01766",background:"#D4A01715",color:"#D4A017",fontSize:12,fontWeight:700,cursor:"pointer"}}>+ Anotar en este día</button>
+        </div>
+        {(FERIADOS_AR[sel]||esDiaCerrado(sel))&&<div style={{fontSize:12,color:"#C9A227",background:"#1A1608",border:"1px solid #C9A22744",borderRadius:9,padding:"7px 10px",marginBottom:8}}>{FERIADOS_AR[sel]?"🎌 Es feriado nacional":"🔒 Los locales están cerrados"}</div>}
+        {delDia.length===0?<div style={{fontSize:12.5,color:"#6E6E6E",padding:"14px 0",textAlign:"center"}}>No hay notas para este día.</div>:delDia.map(function(e){return filaE(e,false);})}
+      </div>
+    </div>
+  );
+}
+
 function PanelPautas(p){
   var pautas=p.pautas||[];
   var [ambito,setAmbito]=useState("general");
@@ -33765,6 +33913,7 @@ export default function App() {
               {id:"razon",emoji:"🏛️",label:"Razón social",color:"#8B2FC9",action:function(){abrirModulo("razon","razon_inicio");}},
               {id:"ideas",emoji:"💡",label:"Ideas",color:"#E07B00",action:function(){abrirModulo("ideas","ideas_inicio");}},
               {id:"pautas",emoji:"📌",label:"Pautas",color:"#1A8A7B",action:function(){abrirModulo("pautas","pautas_inicio");}},
+              {id:"calendario",emoji:"🗓️",label:"Calendario",color:"#D4A017",action:function(){abrirModulo("calendario","calendario_inicio");}},
               {id:"telefonos",emoji:"☎️",label:"Teléfonos útiles",color:"#4CAF50",action:function(){abrirModulo("telefonos","telefonos_inicio");}},
               {id:"info",emoji:"ℹ️",label:"Info para colaboradores",color:"#1A6B8A",action:function(){abrirModulo("info","info_inicio");}},
               {id:"comandas",emoji:"🍽️",label:"Comandas",color:"#C1440E",action:function(){abrirModulo("comandas","comandas_inicio");}},
@@ -33858,6 +34007,7 @@ export default function App() {
                   {id:"razon",emoji:"🏛️",label:"Razón social",color:"#8B2FC9",action:function(){abrirModulo("razon","razon_inicio");}},
                   {id:"ideas",emoji:"💡",label:"Ideas",color:"#E07B00",action:function(){abrirModulo("ideas","ideas_inicio");}},
                   {id:"pautas",emoji:"📌",label:"Pautas",color:"#1A8A7B",action:function(){abrirModulo("pautas","pautas_inicio");}},
+              {id:"calendario",emoji:"🗓️",label:"Calendario",color:"#D4A017",action:function(){abrirModulo("calendario","calendario_inicio");}},
                   {id:"telefonos",emoji:"☎️",label:"Teléfonos útiles",color:"#4CAF50",action:function(){abrirModulo("telefonos","telefonos_inicio");}},
               {id:"info",emoji:"ℹ️",label:"Info para colaboradores",color:"#1A6B8A",action:function(){abrirModulo("info","info_inicio");}},
                   {id:"comandas",emoji:"🍽️",label:"Comandas",color:"#C1440E",action:function(){abrirModulo("comandas","comandas_inicio");}},
@@ -34277,6 +34427,12 @@ export default function App() {
               onDelete={function(id){sbDeleteIdea(id);setIdeas(function(prev){return prev.filter(function(i){return i.id!==id;});});}}
               onUpdate={function(idea){guardarIdea(idea);setIdeas(function(prev){var f=prev.filter(function(x){return x.id!==idea.id;});return[idea,...f];});}}
             />
+          )}
+
+          {/* MÓDULO CALENDARIO — notas con fecha, tareas y recordatorios */}
+          {esSofia&&modulo==="calendario"&&(
+            <PanelCalendario pautas={pautas} usuario={cu.nombre}
+              onSave={function(o){guardarOfPauta("calendario",o);}} onDelete={borrarPauta}/>
           )}
 
           {/* MÓDULO PAUTAS — sólo Sofía */}

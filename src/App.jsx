@@ -3291,6 +3291,7 @@ function PanelCalendario(p){
           })}
         </div>
         <div style={{fontSize:10,color:"#6E6E6E",marginTop:8}}>🎌 feriado · 🔒 locales cerrados · tocá un día para ver sus notas, doble toque para anotar en él.</div>
+        <div style={{fontSize:10,color:"#6E6E6E",marginTop:3}}>🔔 Cada mañana, a las 8:00, llega una notificación con lo anotado para ese día y las tareas atrasadas (a quien cargó la nota, si tiene activadas las notificaciones en ese celular).</div>
       </div>
 
       <div style={{marginTop:14}}>

@@ -20436,7 +20436,13 @@ function PanelVencimientos(p){
                                     </td>
                                     <td style={{padding:"6px",fontSize:11,textAlign:"right",color:"#F0EDE8",borderBottom:"1px solid #150C1C"}}>
                                       {editando?(
-                                        <input type="number" defaultValue={c.monto} onBlur={function(e){guardarCuota(v,c.nro,{monto:parseFloat(e.target.value)||0});}} style={{...INP,padding:"4px 6px",fontSize:11,textAlign:"right"}}/>
+                                        <input type="number" defaultValue={c.monto} onBlur={function(e){
+                          // Lo que se escribe es lo que falta pagar de esa cuota. Si ya tiene abonos, el total se rehace como lo que falta + lo abonado;
+                          // si no tiene, se borra cualquier total viejo que haya quedado de una corrección anterior.
+                          var nv=parseFloat(e.target.value)||0, ab=(c.abonos||[]).reduce(function(t,b){return t+(parseFloat(b.monto)||0);},0);
+                          if(nv===(parseFloat(c.monto)||0))return;
+                          guardarCuota(v,c.nro,{monto:nv,monto_original:ab>0?Math.round((nv+ab)*100)/100:undefined});
+                        }} style={{...INP,padding:"4px 6px",fontSize:11,textAlign:"right"}}/>
                                       ):fmt(c.monto)}
                                     </td>
                                     <td style={{padding:"6px",fontSize:10,textAlign:"right",borderBottom:"1px solid #150C1C",color:c.pago?"#3A7D44":(vencida?"#C1440E":(plazoHasta?"#D4A017":"#8C8C8C"))}}>

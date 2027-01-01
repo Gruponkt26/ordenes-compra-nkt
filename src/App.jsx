@@ -33991,12 +33991,16 @@ export default function App() {
                       <tbody>
                         {[["Caja mayor","dispEf"],["Electrónico","dispEl"],["Caja menor","cajon"]].map(function(f){
                           var suma=ids.reduce(function(a,id){return a+(((dg&&dg[id])||{})[f[1]]||0);},0);
+                          // La caja menor (el cajón) va resaltada en celeste para que se distinga de un vistazo.
+                          var esCajonFila=f[1]==="cajon";
                           return(
-                            <tr key={f[1]} style={{borderTop:"1px solid #1A1A1A"}}>
-                              <td style={{fontSize:10.5,fontWeight:700,color:"#9A9A9A",padding:"9px 4px 9px 0",lineHeight:1.2}}>{f[0]}</td>
+                            <tr key={f[1]} style={{borderTop:"1px solid #1A1A1A",background:esCajonFila?"#4CB6DC22":"none"}}>
+                              <td style={{fontSize:10.5,fontWeight:esCajonFila?900:700,color:esCajonFila?"#4CB6DC":"#9A9A9A",padding:"9px 4px 9px 6px",lineHeight:1.2,borderLeft:esCajonFila?"3px solid #4CB6DC":"3px solid transparent"}}>{esCajonFila?"🧾 ":""}{f[0]}</td>
                               {ids.map(function(id){
                                 var x=(dg&&dg[id])||{};
-                                return <td key={id} style={num(x[f[1]]||0)}>{dg?P(x[f[1]]):"—"}{f[1]==="dispEl"&&dg&&x.pend>0?<div style={{fontSize:9,fontWeight:600,color:"#D4A017"}}>+{P(x.pend)}</div>:null}</td>;
+                                var estiloN=num(x[f[1]]||0);
+                                if(esCajonFila&&(x[f[1]]||0)>=0)estiloN={...estiloN,color:"#7FD3F0",fontWeight:900};
+                                return <td key={id} style={estiloN}>{dg?P(x[f[1]]):"—"}{f[1]==="dispEl"&&dg&&x.pend>0?<div style={{fontSize:9,fontWeight:600,color:"#D4A017"}}>+{P(x.pend)}</div>:null}</td>;
                               })}
                             </tr>
                           );

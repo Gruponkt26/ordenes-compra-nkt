@@ -21233,6 +21233,8 @@ function efectivoTeoricoCaja(lid, hastaFecha, datos){
   retiros.filter(function(r){return cuentaDe(r)===lid&&delMes(r.fecha)&&esEfectivo(r.tipo_retiro);})
     .forEach(function(r){saldo-=parseFloat(r.monto||0);});
 
+  // Plata que administración pasó de la Caja mayor al cajón (un ajuste de Caja mayor con aCajaMenor): resta allá y entra acá.
+  (AJUSTES_CM[lid+"_"+mes]||[]).forEach(function(x){ if(x.aCajaMenor&&delMes(x.fecha))saldo+=Math.abs(parseFloat(x.monto)||0); });
   // Un aporte en efectivo entra directo a la Caja Mayor del local (disponibilidad), no al cajón:
   // no suma a la caja menor.
 
@@ -25560,6 +25562,7 @@ function PanelResultados(p){
       if(pagos.some(function(pg){var m=pg.medio||pg.tipo||g.forma_pago||"";return esEf(m)&&(pg.local||localDelMedio(m)||g.local)===lid;}))ver(g.fecha);
     });
     (p.retiros||[]).filter(esMovDinero).forEach(function(rt){ if((rt.local_cuenta||rt.local)===lid&&esEf(rt.tipo_retiro))ver(rt.fecha); });
+    (AJUSTES_CM[lid+"_"+mesFiltro]||[]).forEach(function(x){ if(x.aCajaMenor)ver(x.fecha); });
     return ult;
   }
 
@@ -26449,6 +26452,7 @@ function PanelResultados(p){
                     var delta=!hayM?0:formAjuste.modo==="dejar"?m-act:formAjuste.modo==="sumar"?Math.abs(m):-Math.abs(m);
                     // Mover plata a la Caja mayor de otro local: se resta acá y se suma allá (dos ajustes enlazados).
                     var esMover=formAjuste.modo==="mover";
+                    var esCajon=formAjuste.modo==="cajon";
                     var destinos=LOCALES.filter(function(x){return CAJA_MAYOR_POR_LOCAL[x.id]&&x.id!==l.id;});
                     var destSel=destinos.find(function(x){return x.id===formAjuste.destino;})||destinos[0]||null;
                     return(
@@ -26458,6 +26462,7 @@ function PanelResultados(p){
                           <option value="sumar">➕ Sumar plata a la Caja mayor</option>
                           <option value="restar">➖ Restar plata de la Caja mayor</option>
                           <option value="mover">🔁 Mover plata a otra Caja mayor</option>
+                          <option value="cajon">🗄️ Pasar plata a la caja menor (cajón)</option>
                         </select>
                         {esMover&&<div style={{marginBottom:6}}>
                           <label style={{display:"block",fontSize:9,color:"#8C8C8C",textTransform:"uppercase",marginBottom:3}}>Pasarla a</label>
@@ -26469,7 +26474,8 @@ function PanelResultados(p){
                           <input type="date" value={formAjuste.fecha} min={mesFiltro+"-01"} max={mesFiltro+"-31"} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,fecha:v};});}} style={INP}/>
                           <input type="text" inputMode="decimal" autoComplete="off" placeholder={formAjuste.modo==="dejar"?"Debe quedar en $":"Monto $"} value={formAjuste.monto} onChange={function(e){var v=e.target.value.replace(/[^0-9.,\-]/g,"").replace(",",".");setFormAjuste(function(f){return {...f,monto:v};});}} style={INP}/>
                         </div>
-                        <input placeholder={esMover?"Motivo (opcional)":"Motivo (obligatorio)"} value={formAjuste.motivo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,motivo:v};});}} style={{...INP,marginBottom:6}}/>
+                        {esCajon&&<div style={{fontSize:10.5,color:"#B8B8B8",lineHeight:1.45,marginBottom:6}}>Se resta de la Caja mayor y se suma a la caja menor de este local, en un solo movimiento. Hoy en el cajón figura <b>{fmt(d.efectivoCajon||0)}</b>{hayM&&Math.abs(m)>0?<span> · queda en <b style={{color:"#3A7D44"}}>{fmt((d.efectivoCajon||0)+Math.abs(m))}</b></span>:null}.</div>}
+                        <input placeholder={(esMover||esCajon)?"Motivo (opcional)":"Motivo (obligatorio)"} value={formAjuste.motivo} onChange={function(e){var v=e.target.value;setFormAjuste(function(f){return {...f,motivo:v};});}} style={{...INP,marginBottom:6}}/>
                         <div style={{fontSize:11,color:"#B8B8B8",marginBottom:6}}>Hoy figura <b>{fmt(act)}</b>{hayM&&delta!==0?<span> · queda en <b style={{color:"#C9A227"}}>{fmt(act+delta)}</b> ({delta>0?"+":"−"}{fmt(Math.abs(delta))})</span>:null}</div>
                         <div style={{display:"flex",gap:6}}>
                           <button onClick={function(){
@@ -26483,6 +26489,17 @@ function PanelResultados(p){
                               var par="mov_"+Date.now(), nota=String(formAjuste.motivo||"").trim();
                               p.onSaveAjusteCM({id:"ajcm_"+Date.now()+"_o",local:l.id,fecha:formAjuste.fecha,monto:-Math.round(mm*100)/100,motivo:"Pasó a "+CAJA_MAYOR_POR_LOCAL[destSel.id]+(nota?" · "+nota:""),usuario:p.usuario||"",par:par});
                               p.onSaveAjusteCM({id:"ajcm_"+Date.now()+"_d",local:destSel.id,fecha:formAjuste.fecha,monto:Math.round(mm*100)/100,motivo:"Vino de "+CAJA_MAYOR_POR_LOCAL[l.id]+(nota?" · "+nota:""),usuario:p.usuario||"",par:par});
+                              setFormAjuste(null);
+                              return;
+                            }
+                            if(esCajon){
+                              var mc=Math.abs(m);
+                              if(!(mc>0)){alert("Poné el monto a pasar, mayor a cero.");return;}
+                              if(!formAjuste.fecha||String(formAjuste.fecha).slice(0,7)!==mesFiltro){alert("La fecha tiene que ser de "+mesFiltro+" (el mes que estás mirando).");return;}
+                              if(mc>act+0.5&&!window.confirm("Estás pasando "+fmt(mc)+" pero la Caja mayor tiene "+fmt(act)+". Va a quedar en negativo.\n\n¿Lo cargo igual?"))return;
+                              if(!window.confirm("Pasar "+fmt(mc)+" de la Caja mayor a la caja menor de "+l.nombre+".\n\nCaja mayor: "+fmt(act)+" → "+fmt(act-mc)+"\nCaja menor (cajón): "+fmt(d.efectivoCajon||0)+" → "+fmt((d.efectivoCajon||0)+mc)+"\n\n¿Lo guardo?"))return;
+                              var notaC=String(formAjuste.motivo||"").trim();
+                              p.onSaveAjusteCM({id:"ajcm_"+Date.now(),local:l.id,fecha:formAjuste.fecha,monto:-Math.round(mc*100)/100,motivo:"Pasó a la caja menor"+(notaC?" · "+notaC:""),usuario:p.usuario||"",aCajaMenor:true});
                               setFormAjuste(null);
                               return;
                             }
@@ -26502,7 +26519,7 @@ function PanelResultados(p){
                     var v=parseFloat(x.monto)||0;
                     return(
                       <div key={x.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,fontSize:11,color:"#B8B8B8",padding:"3px 0",borderTop:"1px solid #141414"}}>
-                        <span style={{minWidth:0}}>{new Date(x.fecha+"T00:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · {x.par?"🔁":"✏️"} {x.motivo}{x.usuario?" · "+x.usuario:""}</span>
+                        <span style={{minWidth:0}}>{new Date(x.fecha+"T00:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · {x.par?"🔁":x.aCajaMenor?"🗄️":"✏️"} {x.motivo}{x.usuario?" · "+x.usuario:""}</span>
                         <span style={{display:"flex",gap:8,alignItems:"center",whiteSpace:"nowrap"}}><b style={{color:v>0?"#3A7D44":"#C1440E"}}>{v>0?"+":"−"}{fmt(Math.abs(v))}</b>{p.onDeleteAjusteCM&&<button onClick={function(){
                           if(x.par){
                             // Un traspaso son dos ajustes (uno en cada Caja mayor): se borran juntos.
@@ -26510,7 +26527,7 @@ function PanelResultados(p){
                             if(window.confirm("Es un traspaso entre Cajas mayores: se borra en las dos y cada una vuelve a como estaba.\n\n¿Borrar el traspaso de "+fmt(Math.abs(v))+"?")){ p.onDeleteAjusteCM(x.id); if(otro)p.onDeleteAjusteCM(otro.id); }
                             return;
                           }
-                          if(window.confirm("¿Borrar este ajuste de "+fmt(Math.abs(v))+"? La Caja mayor vuelve a como estaba."))p.onDeleteAjusteCM(x.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:12}}>✕</button>}</span>
+                          if(window.confirm(x.aCajaMenor?"¿Borrar este pase de "+fmt(Math.abs(v))+" a la caja menor? La plata vuelve a la Caja mayor y sale del cajón.":"¿Borrar este ajuste de "+fmt(Math.abs(v))+"? La Caja mayor vuelve a como estaba."))p.onDeleteAjusteCM(x.id);}} title="Borrar" style={{background:"none",border:"none",color:"#6E6E6E",cursor:"pointer",fontSize:12}}>✕</button>}</span>
                       </div>
                     );
                   })}

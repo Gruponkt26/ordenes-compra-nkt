@@ -24561,7 +24561,15 @@ function impuestosDeAportes(aportes, lid, mes){
 function egresosOperativos(gastos, sueldos, adelantos, lid, mes, cierres, retiros, sinDeuda, aportes){
   var gl=(gastos||[]).filter(function(g){return g.local===lid&&g.fecha&&g.fecha.substring(0,7)===mes;});
   var periodoAnterior=mesAnteriorDe(mes);
-  var sueldosTabla=(sueldos||[]).filter(function(s){return s.local===lid&&s.periodo===periodoAnterior&&(s.estado==="pagado"||s.estado==="parcial")&&!sueldoRepartidoEnLocales(s,gastos);});
+  // Un sueldo del mes anterior se paga (y se cuenta) en este mes. Un aguinaldo no: se cuenta en el mes en que se pagó de verdad (su fecha de pago),
+  // sino uno pagado en diciembre aparecía también en enero, porque su período es diciembre.
+  var sueldosTabla=(sueldos||[]).filter(function(s){
+    if(s.local!==lid||!(s.estado==="pagado"||s.estado==="parcial")||sueldoRepartidoEnLocales(s,gastos))return false;
+    var esAg=s.concepto_extra&&s.concepto_extra!=="null"&&s.concepto_extra!=="";
+    var fp=String(s.fecha_pago||"").substring(0,7);
+    if(esAg&&fp)return fp===mes;
+    return s.periodo===periodoAnterior;
+  });
   var hasSueldosGastos=gl.some(function(g){return(g.area==="Sueldos"||g.categoria==="Sueldos")&&!esEgresoDeVenc(g)&&(!g.subramo||!g.subramo.startsWith("Aguinaldo"));});
   var hasAguinaldosGastos=gl.some(function(g){return(g.area==="Sueldos"||g.categoria==="Sueldos")&&g.subramo&&g.subramo.startsWith("Aguinaldo");});
   var adelantosMesLocal=(adelantos||[]).filter(function(a){return a.local===lid&&a.fecha&&a.fecha.substring(0,7)===mes;});

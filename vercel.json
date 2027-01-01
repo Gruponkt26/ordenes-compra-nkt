@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/push-calendario",
+      "schedule": "0 11 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

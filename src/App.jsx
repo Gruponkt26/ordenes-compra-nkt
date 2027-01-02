@@ -27864,9 +27864,16 @@ function FichaLaboral(p){
           <div style={{...TIT,marginTop:12}}>🎁 Aguinaldos</div>
           {aguinaldosEmp.length===0?<div style={{fontSize:12,color:"#6E6E6E"}}>Sin aguinaldos cargados.</div>:aguinaldosEmp.map(function(s){
             var pagado=s.estado==="pagado"?parseFloat(s.monto)||0:s.estado==="parcial"?parseFloat(s.monto_parcial)||0:0;
-            return <div key={s.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12,padding:"3px 0",color:"#B8B8B8"}}>
+            // Plan de cuotas del aguinaldo (si lo tiene): se van cubriendo en orden con lo ya pagado, igual que en Egresos ▸ Sueldos.
+            var planCuotas=(PLANES_AG["agcuotas_"+emp.id+"_"+s.periodo]||{}).cuotas;
+            var acumC=0, cuotasAg=Array.isArray(planCuotas)?planCuotas.map(function(c){var m=parseFloat(c.monto)||0; acumC+=m; return {fecha:c.fecha,monto:m,pagada:pagado>=acumC-0.5,parcial:pagado>acumC-m+0.5&&pagado<acumC-0.5};}):[];
+            return <div key={s.id} style={{fontSize:12,padding:"3px 0",color:"#B8B8B8"}}><div style={{display:"flex",justifyContent:"space-between",gap:8}}>
               <span>{s.concepto_extra==="ag_jul"?"1.er semestre":s.concepto_extra==="ag_dic"?"2.º semestre":"Aguinaldo"} {String(s.periodo||"").substring(0,4)} · {s.estado==="pagado"?"✅ pagado":s.estado==="parcial"?"🔸 parcial":"⏳ pendiente"}</span>
               <span style={{color:"#F0EDE8",fontWeight:700,textAlign:"right"}}>{fmt(s.monto)}{s.estado==="parcial"?<span style={{display:"block",fontSize:10.5,color:"#D4A017",fontWeight:600}}>pagado {fmt(pagado)}</span>:null}</span>
+            </div>
+            {cuotasAg.map(function(c,i){
+              return <div key={i} style={{fontSize:10.5,marginLeft:10,color:c.pagada?"#3A7D44":(c.fecha<hoy?"#E05A4F":"#D4A017")}}>{c.pagada?"✅":c.parcial?"🔸":c.fecha<hoy?"⚠️":"⏳"} Cuota {i+1} · {fmtDate(c.fecha)} · {fmt(c.monto)}{c.pagada?" · pagada":c.parcial?" · parcial":c.fecha<hoy?" · vencida":""}</div>;
+            })}
             </div>;
           })}
         </div>

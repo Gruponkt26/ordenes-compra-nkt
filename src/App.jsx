@@ -13703,6 +13703,37 @@ function turnoDe(emp, fecha){
   var min=m2>m1?(m2-m1):(m2+1440-m1);
   return {franco:false, desde:d.desde, hasta:d.hasta, minutos:min, local:d.local||""};
 }
+// Algunas personas entran a distinta hora según el día (ej. 18:00, 18:30 o 19:00). Esas horas se cargan en su jornada (campo entradas_opc,
+// separadas por coma) y su horario de ese día sale de CUÁNDO marcan: se toma la última hora cuyo momento de entrada ya empezó
+// (ANTICIPO_ENTRADA_MIN antes). Devuelve la lista ordenada, o [] si no tiene o si hoy no corresponde: es franco o ya tiene un horario del día.
+function entradasOpcionDe(emp, fecha){
+  var j=emp?jornadaEn(emp,fecha):null;
+  var txt=j&&j.entradas_opc;
+  if(!txt)return [];
+  var horas=[];
+  String(txt).split(/[\s,;]+/).forEach(function(h){
+    var m=/^(\d{1,2})[:.]?(\d{2})$/.exec(h.trim());
+    if(!m)return;
+    var hh=parseInt(m[1],10), mm=parseInt(m[2],10);
+    if(hh>23||mm>59)return;
+    var x=String(hh).padStart(2,"0")+":"+m[2];
+    if(horas.indexOf(x)===-1)horas.push(x);
+  });
+  horas.sort();
+  if(horas.length<2)return [];
+  var ov=TURNOS_DIA[emp.id+"|"+String(fecha).substring(0,10)];
+  if(ov&&(ov.franco||ov.desde))return [];
+  var t=turnoDe(emp,fecha);
+  if(!t||t.franco||!t.hasta)return [];
+  return horas;
+}
+// De esas horas, la que le toca a quien marca ahora: 18:55 → 19:00, 18:25 → 18:30, 17:55 → 18:00. Marcando después de la hora elegida
+// (18:40 con 18:30 de turno) queda la hora anterior y cuenta como llegada tarde de esa. Antes de la primera (menos el anticipo) no se puede marcar.
+function asignarEntradaOpc(opcs, ahora){
+  var min=ahora.getHours()*60+ahora.getMinutes(), elegida=opcs[0];
+  opcs.forEach(function(h){ var q=h.split(":"); if(min>=parseInt(q[0],10)*60+parseInt(q[1],10)-ANTICIPO_ENTRADA_MIN)elegida=h; });
+  return elegida;
+}
 // Los días del mes hasta hoy: lo que viene todavía no se le puede reclamar a nadie.
 function diasDelMesHasta(mes, hoy){
   var pr=String(mes).split("-"), anio=parseInt(pr[0],10), m=parseInt(pr[1],10);
@@ -14230,6 +14261,7 @@ function PanelFichar(p){
     if(!t||t.franco||!t.desde)return null;
     var mias=(fichajes||[]).filter(function(x){return x.empleado_id===emp.id;});
     if(mias.some(function(x){return x.tipo==="entrada"&&String(x.fecha||"").substring(0,10)===f;}))return null;   // reingreso: no es llegar tarde
+    var opE=entradasOpcionDe(emp,f); if(opE.length)t={...t,desde:asignarEntradaOpc(opE,ahora)};
     var ini=new Date(f+"T"+t.desde+":00");
     var min=Math.round((ahora-ini)/60000);
     if(min<=toleranciaDe(f))return null;
@@ -14243,6 +14275,7 @@ function PanelFichar(p){
     var f=fechaLocal(ahora), t=turnoDe(emp,f);
     if(!t||t.franco||!t.desde)return null;
     if((fichajes||[]).some(function(x){return x.empleado_id===emp.id&&x.tipo==="entrada"&&String(x.fecha||"").substring(0,10)===f;}))return null;
+    var opM=entradasOpcionDe(emp,f); if(opM.length)t={...t,desde:opM[0]};   // con horas a elegir, la primera es la más temprana que se puede marcar
     var ini=new Date(f+"T"+t.desde+":00");
     var falta=Math.ceil((ini-ahora)/60000)-ANTICIPO_ENTRADA_MIN;
     if(falta<=0)return null;
@@ -14335,8 +14368,13 @@ function PanelFichar(p){
       foto_url:null, cara:null, lat:pos?pos.lat:null, lng:pos?pos.lng:null,
       aparato:kiosco?"kiosco":"celular", usuario:p.usuario||"", manual:false,
       con_pin:!!pinDe(elegido), notas:(coberturaVigente&&elegido&&coberturaVigente.emp===elegido.id?"Cobertura|reemplaza="+String(coberturaVigente.reemplaza||"").replace(/[|\n]/g," ")+"| ":"")+((TURNOS_DIA[elegido.id+"|"+fechaLocal()]||{}).desde?"Horario del día cambiado por el empleado: "+TURNOS_DIA[elegido.id+"|"+fechaLocal()].desde+" a "+TURNOS_DIA[elegido.id+"|"+fechaLocal()].hasta+". ":"")+(esFrancoEnt?francoNota(elegido)+" ":"")+(infoTarde?"Llegada tarde: +"+infoTarde.min+" min (nº "+infoTarde.nro+" del mes). ":"")+"Disp:"+idDispositivo()+". Método: "+(libre?"libre (administración)":codigoVerif?"código del local":"ubicación")+". "+(codigoVerif?"Verificado con el código del local. ":"")+(cercaReq&&lecturaImprecisa(pos)&&distanciaEfectiva(coordsLocal,pos)>RADIO_LOCAL?"Ubicación imprecisa (GPS ±"+pos.acc+" m). ":"")+((elegido.local&&elegido.local!==local&&!localFijoHoy)?("Marcó en "+((getLocal(local)||{}).nombre||local)+" (su local es "+((getLocal(elegido.local)||{}).nombre||elegido.local)+")"):"")};
+    // Con horas de entrada a elegir, el horario del día queda según cuándo marcó (se guarda igual que un cambio de horario del día).
+    var opcHoy=(tipo==="entrada"&&!(extra&&extra.entradaHora)&&!(fichajes||[]).some(function(x){return x.empleado_id===elegido.id&&x.tipo==="entrada"&&String(x.fecha||"").substring(0,10)===fechaLocal(ahora);}))?entradasOpcionDe(elegido,fechaLocal(ahora)):[];
+    var opcAsignada=opcHoy.length?asignarEntradaOpc(opcHoy,ahora):"", opcHasta=opcHoy.length?((turnoDe(elegido,fechaLocal(ahora))||{}).hasta||""):"";
+    if(opcAsignada)fila.notas=(fila.notas||"")+"Horario del día según la hora de marca: "+opcAsignada+" a "+opcHasta+". ";
     var r=await p.onFichar(fila);
     if(!r||!r.ok){ alert((r&&r.error)||"No se pudo guardar el fichaje."); setFase("camara"); return; }
+    if(opcAsignada&&opcHasta&&p.onTurnoDia)p.onTurnoDia(elegido,fechaLocal(ahora),opcAsignada,opcHasta);
     setRecibo({...fila, tarde:infoTarde, aviso:pos?"":"No se pudo tomar la ubicación: la marca quedó guardada sin ella. Activá la ubicación del celular para este sitio."});
     setFase("listo");
     // En la tablet del local la pantalla vuelve sola a la lista: el próximo ya está esperando.
@@ -14492,6 +14530,20 @@ function PanelFichar(p){
               </div>}
               <textarea value={ff.motivo} onChange={function(e){upd({motivo:e.target.value});}} rows={2} maxLength={200} placeholder={ff.modo==="cambio"?"Detalle (opcional): con quién, por qué…":"Motivo (ej: cubro a una compañera, me pidieron que venga…)"} style={{...INPf,width:"100%",marginTop:8,resize:"vertical"}}/>
             </div>);
+          })()}
+          {!est.adentro&&(function(){
+            var hoyE=fechaLocal(), opcs=entradasOpcionDe(elegido,hoyE);
+            var yaEntro=(fichajes||[]).some(function(x){return x.empleado_id===elegido.id&&x.tipo==="entrada"&&String(x.fecha||"").substring(0,10)===hoyE;});
+            if(!opcs.length||yaEntro)return null;
+            var tE=turnoDe(elegido,hoyE), ahoraE=asignarEntradaOpc(opcs,new Date());
+            return(
+              <div style={{textAlign:"left",background:"#14110A",border:"1px solid #D4A01788",borderRadius:12,padding:"11px 13px",marginBottom:10}}>
+                <div style={{fontSize:13,fontWeight:800,color:"#D4A017"}}>🕐 Tu horario de hoy sale de cuándo marcás</div>
+                <div style={{fontSize:11.5,color:"#C8C8C8",lineHeight:1.55,margin:"3px 0 0"}}>
+                  Entrás a las {opcs.join(", ")} y salís a las {tE&&tE.hasta}. Si marcás desde {ANTICIPO_ENTRADA_MIN} minutos antes de una de esas horas, tu horario es ese; si marcás más de {toleranciaDe(hoyE)} minutos después, cuenta como llegada tarde de esa hora. Si marcás ahora, tu horario de hoy es <b style={{color:"#F0E2B0"}}>{ahoraE}</b>.
+                </div>
+              </div>
+            );
           })()}
           {tempranoAhora&&<div style={{textAlign:"left",background:"#0A1014",border:"1px solid #1A6B8A88",borderRadius:10,padding:"8px 11px",marginBottom:10,fontSize:11.5,color:"#9FC8D8",lineHeight:1.5}}>
             ⏳ Todavía es temprano: tu turno empieza a las <b>{tempranoAhora.turno}</b>. Podés marcar la entrada desde las <b>{tempranoAhora.desde}</b> (faltan {tempranoAhora.faltan} min).
@@ -15316,6 +15368,11 @@ function PanelJornadas(p){
                     </div>
                   );
                 })}
+                <div style={{marginTop:8,padding:"8px 10px",background:"#14110A",border:"1px solid #D4A01744",borderRadius:9}}>
+                  <div style={{fontSize:11.5,fontWeight:800,color:"#D4A017",marginBottom:3}}>🕐 Horarios de entrada a elegir (opcional)</div>
+                  <input value={j.entradas_opc||""} onChange={function(ev){var v=ev.target.value;var n={...actual(e)};n.entradas_opc=v;setBorr(function(o){return {...o,[e.id]:n};});}} placeholder="Ej: 18:00, 18:30, 19:00" style={{...INP,padding:"6px 9px",fontSize:12}}/>
+                  <div style={{fontSize:10.5,color:"#8C8C8C",lineHeight:1.45,marginTop:4}}>Para quien entra a distinta hora según el día. Su horario de cada día sale de cuándo marca: desde 5 minutos antes de una de estas horas entra a esa hora, y si marca más tarde cuenta como llegada tarde de la hora anterior. La salida es la de su horario de arriba. Dejalo vacío si entra siempre a la misma hora.</div>
+                </div>
                 {cambio&&jornadaDe(e)&&(
                   <div style={{marginTop:10,background:"#0A1014",border:"1px solid #1A8A7B55",borderRadius:10,padding:"9px 11px"}}>
                     <div style={{fontSize:11.5,fontWeight:800,color:"#3AB5A5",marginBottom:4}}>📅 ¿Desde cuándo rige este cambio?</div>

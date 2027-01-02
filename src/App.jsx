@@ -507,16 +507,28 @@ async function sbSubirDocumento(file, path) {
 }
 
 // ─── PAUTAS ───────────────────────────────────────────────────────────────────
+// La base devuelve como máximo 1000 filas por pedido: lo que pasa de ahí se perdía en silencio (y justo lo más viejo). Esto pide de a 1000
+// hasta traer todo. Se ordena también por id para que dos filas con la misma fecha no se repitan ni se salteen entre una tanda y otra.
+// Si la base contesta con un error devuelve ese error (no una lista), igual que antes, para que cada pantalla lo trate como siempre.
+async function sbPedirTodo(ruta, headers) {
+  var TANDA = 1000, todo = [];
+  for (var desde = 0; desde < 100000; desde += TANDA) {
+    var r = await fetch(SURL + "/rest/v1/" + ruta, { headers: {...headers, "Range-Unit": "items", "Range": desde + "-" + (desde + TANDA - 1)} });
+    var d = await r.json();
+    if (!Array.isArray(d)) return todo.length ? todo : d;
+    todo = todo.concat(d);
+    if (d.length < TANDA) break;
+  }
+  return todo;
+}
 async function sbLoadPautas() {
   try {
     // Sin los mensajes del chat, las opiniones de clientes ni las suscripciones de avisos: son muchas filas
     // y, como la base devuelve como máximo 1000, desplazarían a las pautas y créditos más viejos.
-    var r = await fetch(SURL + "/rest/v1/pautas?or=(ambito.is.null,ambito.not.in.(chat_todos,chat_priv_sofia_oficina,chat_visto,chat_push_ok,push_sub,opinion,justif_falta,obs_empleado,datos_emp,novedades_vistas,acceso,aviso_todos))&order=created_at.desc", { headers: SH });
-    var d = await r.json();
+    var d = await sbPedirTodo("pautas?or=("+"ambito.is.null,ambito.not.in.(chat_todos,chat_priv_sofia_oficina,chat_visto,chat_push_ok,push_sub,opinion,justif_falta,obs_empleado,datos_emp,novedades_vistas,acceso,aviso_todos))"+"&order=created_at.desc,id.desc", SH);
     if(Array.isArray(d))return d;
     // Si el filtro no lo entendió la base, se vuelve a la lista completa de antes: nunca queda vacía.
-    var r2 = await fetch(SURL + "/rest/v1/pautas?order=created_at.desc", { headers: SH });
-    var d2 = await r2.json();
+    var d2 = await sbPedirTodo("pautas?order=created_at.desc,id.desc", SH);
     return Array.isArray(d2) ? d2 : [];
   } catch(e) { return []; }
 }
@@ -571,8 +583,7 @@ async function sbDeleteInfoCajero(id) {
 // lo ve Sofía en 🔔 Novedades, con cuánto se esperaba, cuánto contó y la diferencia.
 async function sbLoadAvisosCaja() {
   try {
-    var r = await fetch(SURL + "/rest/v1/avisos_caja?order=created_at.desc", { headers: SH });
-    var d = await r.json();
+    var d = await sbPedirTodo("avisos_caja?order=created_at.desc,id.desc", SH);
     return Array.isArray(d) ? d : [];
   } catch(e) { return []; }
 }
@@ -659,8 +670,7 @@ async function leerRecetaDeFoto(base64, mediaType) {
 
 async function sbLoadSaldosProveedores() {
   try {
-    var r = await fetch(SURL + "/rest/v1/saldos_proveedores?order=created_at.desc", { headers: SH });
-    return await r.json();
+    return await sbPedirTodo("saldos_proveedores?order=created_at.desc,id.desc", SH);
   } catch(e) { return []; }
 }
 async function sbSaveSaldoProv(mov) {
@@ -31499,8 +31509,7 @@ async function sbLogMovimientoMP(localId, producto, tipo, cantidad, unidad, usua
 // ─── CIERRES CAJA SUPABASE ────────────────────────────────────────────────────
 async function sbLoadCierres() {
   try {
-    var r = await fetch(SURL + "/rest/v1/cierres_caja?order=created_at.desc", { headers: {...SH,"Cache-Control":"no-cache","Pragma":"no-cache"} });
-    var d = await r.json();
+    var d = await sbPedirTodo("cierres_caja?order=created_at.desc,id.desc", {...SH,"Cache-Control":"no-cache","Pragma":"no-cache"});
     return Array.isArray(d) ? d : [];
   } catch(e) { return []; }
 }
@@ -31917,8 +31926,7 @@ async function sbDeleteCategoriaGasto(id) {
 // ─── GASTOS SUPABASE ──────────────────────────────────────────────────────────
 async function sbLoadGastos() {
   try {
-    var r = await fetch(SURL + "/rest/v1/gastos?order=created_at.desc", { headers: {...SH,"Cache-Control":"no-cache","Pragma":"no-cache"} });
-    var d = await r.json();
+    var d = await sbPedirTodo("gastos?order=created_at.desc,id.desc", {...SH,"Cache-Control":"no-cache","Pragma":"no-cache"});
     return Array.isArray(d) ? d : [];
   } catch(e) { return []; }
 }

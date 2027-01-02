@@ -27664,6 +27664,8 @@ function FichaLaboral(p){
   var antig=antiguedadTexto(emp.fecha_alta);
   var propios=vacaciones.filter(function(v){return v.empleado_id===emp.id;}).sort(function(x,y){return String(y.fecha_desde).localeCompare(String(x.fecha_desde));}).slice(0,6);
   var sueldosEmp=admin?(p.sueldos||[]).filter(function(s){return s.empleado_id===emp.id&&!s.concepto_extra;}).sort(function(x,y){return String(y.periodo).localeCompare(String(x.periodo));}).slice(0,4):[];
+  // Los aguinaldos van aparte de los sueldos: antes no se veían en ninguna parte de la ficha.
+  var aguinaldosEmp=admin?(p.sueldos||[]).filter(function(s){return s.empleado_id===emp.id&&s.concepto_extra&&s.concepto_extra!=="null";}).sort(function(x,y){return String(y.periodo).localeCompare(String(x.periodo))||String(y.concepto_extra).localeCompare(String(x.concepto_extra));}).slice(0,6):[];
   var adelPend=admin?(p.adelantos||[]).filter(function(a){return a.empleado_id===emp.id&&!a.aplicado;}).reduce(function(t,a){return t+(parseFloat(a.monto)||0);},0):0;
   function agregarObs(){
     var t=obsTexto.trim(); if(!t)return;
@@ -27859,6 +27861,21 @@ function FichaLaboral(p){
             </div>;
           })}
           {adelPend>0&&<div style={{fontSize:11.5,color:"#D4A017",marginTop:5}}>⏳ Adelantos pendientes de descontar: {fmt(adelPend)}</div>}
+          <div style={{...TIT,marginTop:12}}>🎁 Aguinaldos</div>
+          {aguinaldosEmp.length===0?<div style={{fontSize:12,color:"#6E6E6E"}}>Sin aguinaldos cargados.</div>:aguinaldosEmp.map(function(s){
+            var pagado=s.estado==="pagado"?parseFloat(s.monto)||0:s.estado==="parcial"?parseFloat(s.monto_parcial)||0:0;
+            // Plan de cuotas del aguinaldo (si lo tiene): se van cubriendo en orden con lo ya pagado, igual que en Egresos ▸ Sueldos.
+            var planCuotas=(PLANES_AG["agcuotas_"+emp.id+"_"+s.periodo]||{}).cuotas;
+            var acumC=0, cuotasAg=Array.isArray(planCuotas)?planCuotas.map(function(c){var m=parseFloat(c.monto)||0; acumC+=m; return {fecha:c.fecha,monto:m,pagada:pagado>=acumC-0.5,parcial:pagado>acumC-m+0.5&&pagado<acumC-0.5};}):[];
+            return <div key={s.id} style={{fontSize:12,padding:"3px 0",color:"#B8B8B8"}}><div style={{display:"flex",justifyContent:"space-between",gap:8}}>
+              <span>{s.concepto_extra==="ag_jul"?"1.er semestre":s.concepto_extra==="ag_dic"?"2.º semestre":"Aguinaldo"} {String(s.periodo||"").substring(0,4)} · {s.estado==="pagado"?"✅ pagado":s.estado==="parcial"?"🔸 parcial":"⏳ pendiente"}</span>
+              <span style={{color:"#F0EDE8",fontWeight:700,textAlign:"right"}}>{fmt(s.monto)}{s.estado==="parcial"?<span style={{display:"block",fontSize:10.5,color:"#D4A017",fontWeight:600}}>pagado {fmt(pagado)}</span>:null}</span>
+            </div>
+            {cuotasAg.map(function(c,i){
+              return <div key={i} style={{fontSize:10.5,marginLeft:10,color:c.pagada?"#3A7D44":(c.fecha<hoy?"#E05A4F":"#D4A017")}}>{c.pagada?"✅":c.parcial?"🔸":c.fecha<hoy?"⚠️":"⏳"} Cuota {i+1} · {fmtDate(c.fecha)} · {fmt(c.monto)}{c.pagada?" · pagada":c.parcial?" · parcial":c.fecha<hoy?" · vencida":""}</div>;
+            })}
+            </div>;
+          })}
         </div>
       )}
 
